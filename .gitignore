@@ -1,0 +1,17 @@
+# Local database credentials (NEVER commit)
+config/database.conf
+
+# Web sessions and runtime data
+storage/sessions/*
+!storage/sessions/.gitkeep
+
+# Logs and temporary files
+*.log
+*.tmp
+*.swp
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
