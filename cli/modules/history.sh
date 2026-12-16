@@ -55,7 +55,7 @@ cli_history__search() {
     printf '\n========== CARI INVOICE ==========\n'
     read -r -p 'Nomor invoice: ' invoice
 
-    if result="$(history_list "$invoice")"; then
+    if result="$(history_list "" "" "$invoice")"; then
         cli_history__render_list "$result"
     else
         printf 'Pencarian invoice gagal.\n' >&2
@@ -70,7 +70,7 @@ cli_history__filter_date() {
     read -r -p 'Tanggal awal (YYYY-MM-DD): ' date_from
     read -r -p 'Tanggal akhir (YYYY-MM-DD): ' date_to
 
-    if result="$(history_list "" "$date_from" "$date_to")"; then
+   if result="$(history_list "$date_from" "$date_to")"; then
         cli_history__render_list "$result"
     else
         printf 'Filter tanggal gagal.\n' >&2

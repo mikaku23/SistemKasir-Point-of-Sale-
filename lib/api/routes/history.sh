@@ -4,13 +4,13 @@
 # Read-only API routes for transaction history.
 
 api_route_history_list() {
-    local invoice date_from date_to data rc
+    local invoice_search date_from date_to data rc
 
-    invoice="$(api_query_param invoice 2>/dev/null || true)"
+    invoice_search="$(api_query_param invoice_search 2>/dev/null || true)"
     date_from="$(api_query_param date_from 2>/dev/null || true)"
     date_to="$(api_query_param date_to 2>/dev/null || true)"
 
-    if data="$(history_list "$invoice" "$date_from" "$date_to")"; then
+    if data="$(history_list "$date_from" "$date_to" "$invoice_search")"; then
         api_set_success 'Riwayat transaksi berhasil diambil.' "$data"
     else
         rc=$?
@@ -21,6 +21,7 @@ api_route_history_list() {
         fi
     fi
 }
+
 
 api_route_history_detail() {
     local id data rc

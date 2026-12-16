@@ -17,26 +17,21 @@ history__require_db() {
     }
 }
 
-# history_list
-# Mengambil 50 transaksi terbaru dalam format JSON.
+
+# history_list [date_from] [date_to] [invoice_search]
 history_list() {
     (( $# <= 3 )) || {
-        history__error 'penggunaan: history_list [invoice] [tanggal_awal] [tanggal_akhir]'
+        history__error 'penggunaan: history_list [date_from] [date_to] [invoice_search]'
         return 1
     }
 
     history__require_db || return 1
 
-    local invoice="${1-}"
-    local date_from="${2-}"
-    local date_to="${3-}"
+    local date_from="${1-}"
+    local date_to="${2-}"
+    local invoice_search="${3-}"
     local where_clause="WHERE 1=1"
-
-    if [[ -n "$invoice" ]]; then
-        validate_text "Invoice" "$invoice" 40 || return 1
-        invoice="$(db_escape "$invoice")"
-        where_clause+=" AND invoice_number = '$invoice'"
-    fi
+    local checked_from checked_to escaped_invoice result
 
     if [[ -n "$date_from" || -n "$date_to" ]]; then
         [[ "$date_from" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ &&
@@ -45,7 +40,6 @@ history_list() {
             return 1
         }
 
-        local checked_from checked_to
         checked_from="$(date -d "$date_from" +%Y-%m-%d 2>/dev/null)" || {
             history__error 'tanggal awal tidak valid.'
             return 1
@@ -65,10 +59,15 @@ history_list() {
             return 1
         }
 
-        where_clause+=" AND created_at >= '$date_from' AND created_at < DATE_ADD('$date_to', INTERVAL 1 DAY)"
+        where_clause+=" AND created_at >= '$date_from'
+            AND created_at < DATE_ADD('$date_to', INTERVAL 1 DAY)"
     fi
 
-    local result
+    if [[ -n "$invoice_search" ]]; then
+        validate_text "Invoice" "$invoice_search" 40 || return 1
+        escaped_invoice="$(db_escape "$invoice_search")" || return 2
+        where_clause+=" AND invoice_number LIKE '%${escaped_invoice}%'"
+    fi
 
     result="$(db_query "SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT(
         'id', id,
@@ -80,7 +79,8 @@ history_list() {
         'created_at', created_at
     )), JSON_ARRAY())
     FROM (
-        SELECT id, invoice_number, user_id, total, paid, change_amount, created_at
+        SELECT id, invoice_number, user_id, total, paid,
+               change_amount, created_at
         FROM transactions
         $where_clause
         ORDER BY created_at DESC, id DESC
