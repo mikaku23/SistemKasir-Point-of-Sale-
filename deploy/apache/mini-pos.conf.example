@@ -1,0 +1,32 @@
+# Example Apache virtual-host configuration for a Linux deployment.
+# Adjust paths to the actual deployment directory before enabling.
+<VirtualHost *:80>
+    ServerName mini-pos.local
+
+    DocumentRoot /var/www/mini-pos/web
+    DirectoryIndex login.html
+
+    # Only the public Web GUI is served as static content.
+    <Directory /var/www/mini-pos/web>
+        Options -Indexes
+        AllowOverride None
+        Require all granted
+    </Directory>
+
+    # Bash CGI adapter; api.cgi must have its executable bit set.
+    ScriptAlias /cgi-bin/ /var/www/mini-pos/cgi-bin/
+    <Directory /var/www/mini-pos/cgi-bin>
+        Options +ExecCGI -Indexes
+        AllowOverride None
+        AddHandler cgi-script .cgi
+        Require all granted
+    </Directory>
+
+    # Do not expose application source, configuration, database, sessions, or Git.
+    <Directory /var/www/mini-pos>
+        Require all denied
+    </Directory>
+
+    ErrorLog ${APACHE_LOG_DIR}/mini-pos-error.log
+    CustomLog ${APACHE_LOG_DIR}/mini-pos-access.log combined
+</VirtualHost>

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pengelolaan Stok — MINI POS</title>
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script defer src="/assets/js/format.js"></script>
+  <script defer src="/assets/js/api.js"></script>
+  <script defer src="/assets/js/app.js"></script>
+  <script defer src="/assets/js/modules/inventory.js"></script>
+  <style>
+    .inventory-page .panel { margin-top:0; }
+    .inventory-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:22px; }
+    .inventory-metric { padding:17px 19px; background:#fff; border:1px solid var(--line); border-radius:13px; }
+    .inventory-metric span { display:block; color:var(--muted); font-size:11px; }
+    .inventory-metric strong { display:block; margin-top:8px; color:var(--navy); font:800 23px Manrope,Arial,sans-serif; font-variant-numeric:tabular-nums; }
+    .inventory-toolbar { display:grid; grid-template-columns:minmax(220px,1fr) auto auto; gap:12px; align-items:end; margin-bottom:17px; }
+    .inventory-toolbar .check { display:flex; flex-direction:row; align-items:center; gap:8px; min-height:42px; white-space:nowrap; }
+    .inventory-toolbar .check input { width:16px; height:16px; }
+    .inventory-toolbar .button { min-height:42px; }
+    .inventory-table-wrap { width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:12px; }
+    .inventory-table { width:100%; min-width:1120px; border-collapse:collapse; font-size:12px; }
+    .inventory-table th,.inventory-table td { padding:12px 11px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
+    .inventory-table th { color:#68748a; background:#f8faff; font-size:10px; letter-spacing:.05em; text-transform:uppercase; }
+    .inventory-table tr:last-child td { border-bottom:0; }
+    .inventory-table .numeric { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .inventory-actions { display:flex; gap:5px; justify-content:flex-end; white-space:nowrap; }
+    .inventory-actions .button { padding:7px 9px; font-size:11px; }
+    .inventory-status { display:inline-flex; padding:4px 8px; border-radius:999px; background:#e8f7ef; color:#187346; font-size:10px; font-weight:700; }
+    .inventory-status.low { background:#fff3df; color:#9a5b00; }
+    .inventory-status.unvalued { background:#fdecec; color:#a12a2a; }
+    .inventory-message { min-height:20px; margin:0 0 12px; color:var(--muted); font-size:12px; }
+    .inventory-empty { padding:28px 14px; text-align:center; color:var(--muted); }
+    .inventory-dialog { width:min(520px,calc(100% - 28px)); max-height:calc(100% - 32px); padding:0; border:1px solid var(--line); border-radius:18px; box-shadow:0 24px 80px #13213c33; }
+    .inventory-dialog::backdrop { background:#101a2d70; backdrop-filter:blur(3px); }
+    .inventory-dialog form { padding:24px; }
+    .inventory-dialog h2 { margin-bottom:6px; }
+    .inventory-dialog .help { margin:0; color:var(--muted); font-size:11px; line-height:1.5; }
+    .inventory-dialog-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:7px; }
+    .inventory-dialog [hidden] { display:none!important; }
+    .inventory-note { margin:15px 0 0; color:var(--muted); font-size:11px; line-height:1.55; }
+    @media(max-width:850px) { .inventory-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .inventory-toolbar { grid-template-columns:1fr 1fr; } .inventory-toolbar label:first-child { grid-column:1/-1; } }
+    @media(max-width:560px) { .inventory-metrics { gap:9px; } .inventory-metric { padding:13px; } .inventory-metric strong { font-size:19px; } .inventory-toolbar { grid-template-columns:1fr; } .inventory-toolbar label:first-child { grid-column:auto; } .inventory-toolbar .button { width:100%; } .inventory-dialog form { padding:19px; } }
+  </style>
+</head>
+<body data-page="inventory" class="inventory-page">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/dashboard.html"><span class="brand-mark">MP</span><span>MINI POS<small>Management System</small></span></a>
+      <nav><a href="/dashboard.html"><span class="nav-symbol">◫</span>Dashboard</a><a href="/pages/products.html"><span class="nav-symbol">▦</span>Manajemen Barang</a><a class="active" href="/pages/inventory.html"><span class="nav-symbol">▤</span>Pengelolaan Stok</a><a href="/pages/transactions.html"><span class="nav-symbol">＋</span>Transaksi Penjualan</a><a href="/pages/history.html"><span class="nav-symbol">◷</span>Riwayat Transaksi</a><a href="/pages/reports.html"><span class="nav-symbol">▥</span>Laporan Keuangan</a></nav>
+      <button class="button button-quiet" type="button" data-logout>Logout</button>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div><p class="eyebrow">INVENTORY / RAFIS</p><h1>Pengelolaan Stok</h1></div>
+        <div class="topbar-actions"><button class="theme-toggle" type="button" data-theme-toggle aria-label="Ganti tema"><span data-theme-icon>☼</span></button><div class="admin-chip">Admin: <strong data-admin-name>...</strong></div>
+      </div></header>
+
+      <section class="inventory-metrics" aria-label="Ringkasan persediaan">
+        <article class="inventory-metric"><span>Produk aktif</span><strong id="inventory-product-count">—</strong></article>
+        <article class="inventory-metric"><span>Total unit stok</span><strong id="inventory-total-units">—</strong></article>
+        <article class="inventory-metric"><span>Stok menipis</span><strong id="inventory-low-count">—</strong></article>
+        <article class="inventory-metric"><span>Belum tervaluasi</span><strong id="inventory-unvalued-count">—</strong></article>
+      </section>
+
+      <section class="panel" aria-labelledby="inventory-heading">
+        <div class="panel-heading">
+          <div><p class="eyebrow">STOCK CONTROL & AUDIT</p><h2 id="inventory-heading">Daftar Persediaan</h2></div>
+          <button id="inventory-refresh" class="button button-secondary" type="button">Muat Ulang</button>
+        </div>
+
+        <div class="inventory-toolbar">
+          <label for="inventory-search">Cari kode atau nama barang
+            <input id="inventory-search" type="search" maxlength="120" placeholder="Contoh: KOPI-001 atau Kopi">
+          </label>
+          <label class="check" for="inventory-low-stock"><input id="inventory-low-stock" type="checkbox"> Hanya stok menipis</label>
+          <button id="inventory-clear" class="button button-secondary" type="button">Reset Filter</button>
+        </div>
+
+        <p id="inventory-message" class="inventory-message" role="status" aria-live="polite"></p>
+        <div class="inventory-table-wrap">
+          <table class="inventory-table">
+            <thead>
+              <tr><th>ID</th><th>Kode</th><th>Nama Barang</th><th class="numeric">Stok</th><th class="numeric">Min.</th><th class="numeric">HPP rata/unit</th><th class="numeric">Nilai Stok</th><th>Expired terdekat</th><th class="numeric">Sisa hari</th><th>Status</th><th class="numeric">Aksi</th></tr>
+            </thead>
+            <tbody id="inventory-table-body"></tbody>
+          </table>
+          <div id="inventory-empty" class="inventory-empty" hidden>Belum ada barang yang sesuai dengan filter.</div>
+        </div>
+        <p class="inventory-note">Stok IN menggunakan harga modal pembelian untuk memperbarui moving weighted average. Stok OUT dan penyesuaian wajib mempunyai dasar modal yang diketahui. Penjualan dicatat terpisah oleh modul Transactions dan tidak boleh dibuat ulang dari Inventory.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="inventory-history-heading">
+        <div class="panel-heading">
+          <div><p class="eyebrow">AUDIT TRAIL</p><h2 id="inventory-history-heading">Riwayat Pergerakan Stok</h2></div>
+          <div class="inventory-toolbar" style="grid-template-columns:minmax(150px,1fr) auto;margin:0;">
+            <label for="inventory-history-type">Jenis pergerakan
+              <select id="inventory-history-type">
+                <option value="all">Semua pergerakan</option>
+                <option value="IN">Stok masuk (IN)</option>
+                <option value="OUT">Stok keluar (OUT)</option>
+                <option value="ADJUSTMENT">Penyesuaian</option>
+                <option value="SALE">Penjualan (SALE)</option>
+                <option value="EXPIRED">Kedaluwarsa (EXPIRED)</option>
+              </select>
+            </label>
+            <button id="inventory-history-refresh" class="button button-secondary" type="button">Muat Ulang</button>
+          </div>
+        </div>
+        <p id="inventory-history-message" class="inventory-message" role="status" aria-live="polite"></p>
+        <div class="inventory-table-wrap">
+          <table class="inventory-table" style="min-width:1050px;">
+            <thead><tr><th>Waktu</th><th>Jenis</th><th>Barang</th><th class="numeric">Jumlah</th><th>Stok sebelum → sesudah</th><th class="numeric">Modal/unit</th><th class="numeric">Nilai</th><th>Admin</th><th>Catatan</th></tr></thead>
+            <tbody id="inventory-history-body"></tbody>
+          </table>
+          <div id="inventory-history-empty" class="inventory-empty" hidden>Belum ada pergerakan stok untuk filter ini.</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="inventory-dialog" class="inventory-dialog" aria-labelledby="inventory-dialog-title">
+    <form id="inventory-form" class="stack">
+      <div><p class="eyebrow" id="inventory-dialog-kicker">INVENTORY MOVEMENT</p><h2 id="inventory-dialog-title">Stok Masuk</h2></div>
+      <input name="product_id" type="hidden">
+      <p id="inventory-selected-product" class="help"></p>
+      <label id="inventory-quantity-field" for="inventory-quantity">Jumlah diterima
+        <input id="inventory-quantity" name="quantity" type="number" min="1" max="4294967295" step="1" inputmode="numeric" required>
+      </label>
+      <label id="inventory-cost-field" for="inventory-unit-cost">Harga modal per unit (Rupiah)
+        <input id="inventory-unit-cost" name="unit_cost" type="number" min="1" max="9007199254740991" step="1" inputmode="numeric">
+      </label>
+      <label id="inventory-expiry-field" for="inventory-expiry-days">Masa berlaku batch (hari)
+        <input id="inventory-expiry-days" name="expiry_days" type="number" min="0" max="36500" step="1" value="365" inputmode="numeric">
+        <small class="help">365 = satu tahun; 0 = tanpa kedaluwarsa. Batch yang lewat tanggal valid akan otomatis dikeluarkan.</small>
+      </label>
+      <label id="inventory-target-field" for="inventory-new-stock" hidden>Stok aktual / target baru
+        <input id="inventory-new-stock" name="new_stock" type="number" min="0" max="4294967295" step="1" inputmode="numeric">
+      </label>
+      <label id="inventory-opening-cost-field" for="inventory-opening-unit-cost" hidden>Modal per unit saldo lama (Rupiah)
+        <input id="inventory-opening-unit-cost" name="opening_unit_cost" type="number" min="1" max="9007199254740991" step="1" inputmode="numeric">
+      </label>
+      <label for="inventory-notes">Catatan / alasan
+        <input id="inventory-notes" name="notes" type="text" maxlength="255" autocomplete="off" placeholder="Contoh: Pembelian dari pemasok">
+      </label>
+      <p id="inventory-form-help" class="help"></p>
+      <p id="inventory-form-message" class="form-message" role="alert" aria-live="assertive"></p>
+      <div class="inventory-dialog-actions">
+        <button id="inventory-cancel" class="button button-quiet" type="button">Batal</button>
+        <button id="inventory-save" class="button button-primary" type="submit">Simpan Perubahan</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

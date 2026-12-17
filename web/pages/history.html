@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f7fa"><title>Riwayat Transaksi — MINI POS</title>
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script defer src="/assets/js/format.js"></script>
+  <script defer src="/assets/js/api.js"></script><script defer src="/assets/js/app.js"></script>
+  <script defer src="/assets/js/modules/history.js"></script>
+</head>
+<body data-page="history">
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="/dashboard.html"><span class="brand-mark">MP</span><span>MINI POS<small>Point of Sale System</small></span></a>
+    <p class="nav-caption">WORKSPACE</p>
+    <nav><a href="/dashboard.html"><span class="nav-symbol">◫</span>Dashboard</a><a href="/pages/products.html"><span class="nav-symbol">▦</span>Manajemen Barang</a><a href="/pages/inventory.html"><span class="nav-symbol">▤</span>Pengelolaan Stok</a><a href="/pages/transactions.html"><span class="nav-symbol">＋</span>Transaksi Penjualan</a><a class="active" href="/pages/history.html"><span class="nav-symbol">◷</span>Riwayat Transaksi</a><a href="/pages/reports.html"><span class="nav-symbol">▥</span>Laporan Keuangan</a></nav>
+    <div class="sidebar-bottom"><span class="system-indicator"><i></i> Sistem terhubung</span><button class="button button-quiet" type="button" data-logout>Keluar</button></div>
+  </aside>
+  <main class="main-content">
+    <header class="topbar"><div><p class="eyebrow">TRANSACTION / ARCHIVE</p><h1>Riwayat Transaksi</h1><p class="page-subtitle">Telusuri penjualan yang sudah tersimpan dan lihat rincian pembayaran.</p></div>
+      <div class="topbar-actions"><button class="theme-toggle" type="button" data-theme-toggle aria-label="Ganti tema"><span data-theme-icon>☼</span></button><div class="admin-chip"><span class="admin-avatar">A</span><span>Admin<strong data-admin-name>...</strong></span></div></div>
+    </header>
+    <section class="glass-panel">
+      <div class="panel-heading"><div><p class="eyebrow">FILTER DATA</p><h2>Temukan transaksi</h2></div><span class="soft-badge">Data permanen · Baca saja</span></div>
+      <form id="history-filter" class="filter-grid">
+        <label for="history-from">Dari tanggal<input id="history-from" name="date_from" type="date" required></label>
+        <label for="history-to">Sampai tanggal<input id="history-to" name="date_to" type="date" required></label>
+        <label for="history-search">Nomor invoice<input id="history-search" name="search" type="search" maxlength="40" placeholder="Contoh: INV-2026"></label>
+        <button class="button button-primary" type="submit">Terapkan Filter</button>
+      </form>
+      <p id="history-message" class="form-message" role="status" aria-live="polite">Memuat riwayat...</p>
+    </section>
+    <section class="glass-panel table-panel">
+      <div class="panel-heading"><div><p class="eyebrow">TRANSACTION LOG</p><h2>Daftar penjualan</h2></div><button id="history-refresh" class="button button-glass" type="button">Muat ulang</button></div>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Invoice</th><th>Waktu</th><th class="numeric">Jumlah item</th><th class="numeric">Subtotal</th><th class="numeric">Promo</th><th class="numeric">PPN</th><th class="numeric">Total bayar</th><th class="numeric">Aksi</th></tr></thead><tbody id="history-table-body"></tbody></table></div>
+      <div id="history-empty" class="empty-state" hidden><span class="empty-icon">◷</span><strong>Belum ada transaksi</strong><p>Tidak ada transaksi untuk periode atau pencarian tersebut.</p></div>
+      <p class="table-footnote">Riwayat dan detail transaksi tidak dapat dihapus atau diedit agar jejak penjualan tetap terjaga.</p>
+    </section>
+  </main>
+</div>
+<dialog id="history-detail-dialog" class="glass-dialog"><div class="dialog-heading"><div><p class="eyebrow">TRANSACTION DETAIL</p><h2>Detail Transaksi</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Tutup">×</button></div><div id="history-detail-content"></div></dialog>
+</body></html>

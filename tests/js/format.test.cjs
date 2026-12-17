@@ -1,0 +1,12 @@
+const assert = require('node:assert/strict');
+global.window = {};
+require('../../web/assets/js/format.js');
+const idr = window.MINIPOS_FORMAT.idr;
+assert.equal(idr(20000), 'Rp20.000');
+assert.equal(idr('1250000'), 'Rp1.250.000');
+assert.equal(idr('25421.5'), 'Rp25.421,50');
+assert.equal(idr('25421.505'), 'Rp25.421,51');
+assert.equal(idr('-600000'), '-Rp600.000');
+assert.equal(idr('25000.000000'), 'Rp25.000');
+assert.equal(idr(null), 'Belum lengkap');
+process.stdout.write('PASS: Web Rupiah formatter uses Indonesian grouping, optional decimals, and exact BigInt grouping.\n');

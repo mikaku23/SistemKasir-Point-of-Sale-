@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f7fa"><title>Kesimpulan Keuangan — MINI POS</title>
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script defer src="/assets/js/format.js"></script>
+  <script defer src="/assets/js/api.js"></script>
+  <script defer src="/assets/js/app.js"></script>
+  <script defer src="/assets/js/modules/reports.js"></script>
+</head>
+<body data-page="reports">
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="/dashboard.html"><span class="brand-mark">MP</span><span>MINI POS<small>Point of Sale System</small></span></a>
+    <p class="nav-caption">WORKSPACE</p>
+    <nav>
+      <a href="/dashboard.html"><span class="nav-symbol">◫</span>Dashboard</a>
+      <a href="/pages/products.html"><span class="nav-symbol">▦</span>Manajemen Barang</a>
+      <a href="/pages/inventory.html"><span class="nav-symbol">▤</span>Pengelolaan Stok</a>
+      <a href="/pages/transactions.html"><span class="nav-symbol">＋</span>Transaksi Penjualan</a>
+      <a href="/pages/history.html"><span class="nav-symbol">◷</span>Riwayat Transaksi</a>
+      <a class="active" href="/pages/reports.html"><span class="nav-symbol">▥</span>Laporan Keuangan</a>
+    </nav>
+    <div class="sidebar-bottom"><span class="system-indicator"><i></i> Sistem terhubung</span><button class="button button-quiet" type="button" data-logout>Keluar</button></div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div><p class="eyebrow">ANALYTICS / FINANCE</p><h1>Laporan Keuangan</h1><p class="page-subtitle">Kesimpulan penjualan, modal batch, keuntungan, dan nilai stok.</p></div>
+      <div class="topbar-actions"><button class="theme-toggle" type="button" data-theme-toggle aria-label="Ganti tema"><span data-theme-icon>☼</span></button><div class="admin-chip"><span class="admin-avatar">A</span><span>Admin<strong data-admin-name>...</strong></span></div></div>
+    </header>
+
+    <section class="glass-panel report-filter-panel">
+      <div class="panel-heading"><div><p class="eyebrow">PERIODE ANALISIS</p><h2>Pilih periode laporan</h2></div><span class="soft-badge">Sumber: transaksi dan batch database</span></div>
+      <form id="reports-filter" class="filter-grid filter-grid-report">
+        <label for="reports-from">Dari tanggal<input id="reports-from" name="date_from" type="date" required></label>
+        <label for="reports-to">Sampai tanggal<input id="reports-to" name="date_to" type="date" required></label>
+        <button class="button button-primary" type="submit">Hitung Kesimpulan</button>
+      </form>
+      <p id="reports-message" class="form-message" role="status" aria-live="polite">Memuat laporan...</p>
+    </section>
+
+    <!-- This is the only report content shown on initial page load. -->
+    <section id="reports-summary" class="report-summary" aria-live="polite">
+      <article id="reports-conclusion-card" class="glass-panel report-conclusion">
+        <div class="report-conclusion-top">
+          <div><p class="eyebrow">KESIMPULAN PERIODE</p><h2 id="reports-conclusion-title">Menghitung hasil keuangan...</h2></div>
+          <span id="reports-conclusion-status" class="report-status">Memuat</span>
+        </div>
+        <p id="reports-conclusion-text" class="report-conclusion-text">Ringkasan akan tampil setelah perhitungan dari database selesai.</p>
+        <div class="report-period-caption" id="reports-period-caption">Periode —</div>
+        <div class="report-primary-metrics">
+          <div class="report-primary-metric"><span>Penjualan bersih</span><strong data-report="revenue">—</strong><small>Harga akhir setelah promo, sebelum PPN</small></div>
+          <div class="report-primary-metric"><span>HPP barang terjual</span><strong data-report="cogs">—</strong><small>Modal batch yang benar-benar terjual</small></div>
+          <div class="report-primary-metric"><span>Laba kotor</span><strong data-report="gross_profit">—</strong><small>Penjualan bersih dikurangi HPP</small></div>
+          <div class="report-primary-metric report-primary-profit"><span>Laba bersih operasional tercatat</span><strong data-report="operating_result">—</strong><small>Laba kotor dikurangi biaya yang dicatat</small></div>
+        </div>
+      </article>
+
+      <section class="report-summary-grid">
+        <article class="metric-card"><span>Modal semua batch (riwayat)</span><strong data-report="capital_batch_received_lifetime">—</strong><small>Akumulasi modal awal seluruh batch yang pernah diterima</small></article>
+        <article class="metric-card"><span>Modal batch masuk periode ini</span><strong data-report="capital_batch_received_period">—</strong><small>Modal stok yang diterima pada periode terpilih</small></article>
+        <article class="metric-card"><span>Stok terjual pada periode</span><strong data-report="items_sold">—</strong><small>Unit yang tercatat pada transaksi selesai</small></article>
+        <article class="metric-card"><span>Stok tersisa saat ini</span><strong data-report="current_inventory_units">—</strong><small>Saldo batch yang masih dapat digunakan</small></article>
+        <article class="metric-card"><span>Hasil penjualan dari alokasi batch</span><strong data-report="batch_sales_revenue_total">—</strong><small>Harga akhir snapshot × unit dari masing-masing batch</small></article>
+        <article class="metric-card"><span>Nilai modal stok tersisa</span><strong data-report="current_inventory_value">—</strong><small>Nilai persediaan saat ini; merupakan aset, bukan beban</small></article>
+        <article class="metric-card"><span>Potongan promo periode ini</span><strong data-report="discount_total">—</strong><small>Diskon yang benar-benar diberikan kepada pembeli</small></article>
+        <article class="metric-card"><span>PPN dibayar pembeli</span><strong data-report="tax_collected">—</strong><small>Pungutan pajak; bukan omzet atau laba toko</small></article>
+        <article class="metric-card"><span>Total tagihan pelanggan</span><strong data-report="payment_total">—</strong><small>Penjualan bersih + PPN</small></article>
+      </section>
+
+      <article class="glass-panel report-equation-panel">
+        <div class="panel-heading"><div><p class="eyebrow">RUMUS INTI</p><h2>Bagaimana keuntungan dihitung?</h2></div><span class="soft-badge">HPP berbasis batch FEFO</span></div>
+        <div class="report-equation-flow">
+          <div><span>1</span><strong>Hasil penjualan bersih</strong><small>Harga akhir setelah promo × jumlah terjual</small></div>
+          <b>−</b>
+          <div><span>2</span><strong>Modal barang terjual (HPP)</strong><small>Modal/unit batch × jumlah dari batch yang terjual</small></div>
+          <b>=</b>
+          <div class="equation-result"><span>3</span><strong>Laba kotor</strong><small>Keuntungan dari kegiatan penjualan</small></div>
+        </div>
+        <p class="notice-note">Modal seluruh batch ditampilkan sebagai informasi investasi/pembelian stok, tetapi tidak dikurangi sekaligus dari penjualan periode ini. Unit yang belum terjual masih menjadi persediaan. PPN dibayar pembeli dan ditampilkan terpisah dari pendapatan toko.</p>
+      </article>
+
+      <div class="report-summary-footer">
+        <div><strong>Ingin memeriksa asal setiap angka?</strong><p>Buka rincian untuk melihat batch, jumlah terjual, modal per unit, promo, PPN, OUT, expired, dan rekonsiliasi.</p></div>
+        <button id="reports-details-toggle" class="button button-primary" type="button" aria-expanded="false" aria-controls="reports-details" disabled> Lihat Detail Laporan </button>
+      </div>
+    </section>
+
+    <!-- Detailed report is intentionally collapsed until the user asks for it. -->
+    <section id="reports-details" class="report-details" hidden>
+      <div class="report-detail-heading"><div><p class="eyebrow">RINCIAN LENGKAP</p><h2>Jejak perhitungan laporan</h2><p>Seluruh angka di bawah memakai snapshot transaksi dan alokasi batch yang tercatat.</p></div><button id="reports-details-close" class="button button-secondary" type="button">Tutup Detail</button></div>
+
+      <section class="report-detail-grid">
+        <article class="metric-card"><span>Penjualan sebelum promo</span><strong data-report="gross_sales">—</strong><small>Harga asli × kuantitas terjual</small></article>
+        <article class="metric-card"><span>Total potongan promo</span><strong data-report="discount_total">—</strong><small>Diskon pada saat transaksi</small></article>
+        <article class="metric-card"><span>PPN dipungut dari pembeli</span><strong data-report="tax_collected">—</strong><small>Bukan omzet atau keuntungan toko</small></article>
+        <article class="metric-card"><span>Total tagihan pelanggan</span><strong data-report="payment_total">—</strong><small>Penjualan bersih + PPN</small></article>
+        <article class="metric-card"><span>Uang diterima</span><strong data-report="cash_tendered">—</strong><small>Total nominal pembayaran</small></article>
+        <article class="metric-card"><span>Uang kembalian</span><strong data-report="change_returned">—</strong><small>Total kembalian pelanggan</small></article>
+        <article class="metric-card"><span>Beban stok non-penjualan</span><strong data-report="inventory_losses">—</strong><small>OUT manual + expired + koreksi stok turun</small></article>
+        <article class="metric-card"><span>Beban operasional tercatat</span><strong data-report="operating_expenses">—</strong><small>Biaya operasional yang belum dibatalkan</small></article>
+        <article class="metric-card"><span>Modal pembelian batch periode</span><strong data-report="stock_in_cost">—</strong><small>Nilai penerimaan batch selama periode</small></article>
+        <article class="metric-card"><span>Unit stok masuk periode</span><strong data-report="stock_in_quantity">—</strong><small>Jumlah kuantitas penerimaan</small></article>
+        <article class="metric-card"><span>OUT manual</span><strong data-report="manual_out_cost">—</strong><small>Modal stok keluar bukan karena penjualan</small></article>
+        <article class="metric-card"><span>Kerugian barang expired</span><strong data-report="expired_loss">—</strong><small>Modal batch yang kedaluwarsa</small></article>
+        <article class="metric-card"><span>Koreksi stok turun</span><strong data-report="adjustment_loss">—</strong><small>Nilai modal selisih stock opname turun</small></article>
+        <article class="metric-card"><span>Margin laba kotor</span><strong data-report="gross_margin_percent">—</strong><small>Laba kotor ÷ penjualan bersih</small></article>
+      </section>
+
+      <section class="report-layout">
+        <article class="glass-panel"><div class="panel-heading"><div><p class="eyebrow">SALES ACTIVITY</p><h2>Penjualan bersih per hari</h2></div></div><div id="reports-chart" class="mini-chart"><p class="muted">Belum ada aktivitas.</p></div></article>
+        <article class="glass-panel"><div class="panel-heading"><div><p class="eyebrow">BEST SELLERS</p><h2>Produk terlaris</h2></div></div><div class="table-wrap"><table class="data-table compact-table"><thead><tr><th>Produk</th><th class="numeric">Terjual</th><th class="numeric">Penjualan bersih</th><th class="numeric">HPP</th><th class="numeric">Laba kotor</th></tr></thead><tbody id="reports-products-body"></tbody></table></div><div id="reports-products-empty" class="empty-state small-empty" hidden>Belum ada data produk.</div></article>
+      </section>
+
+      <section class="glass-panel report-batch-panel">
+        <div class="panel-heading"><div><p class="eyebrow">FEFO / PROFIT PER BATCH</p><h2>Keuntungan dan saldo setiap batch</h2></div><span class="soft-badge">Sumber modal dan HPP aktual</span></div>
+        <p class="notice-note">Untuk setiap batch: keuntungan kotor = hasil penjualan bersih batch (harga akhir snapshot × jumlah yang diambil dari batch) − HPP batch (modal batch × jumlah terjual). Modal awal batch menunjukkan total dana pembelian awal; sisa batch tetap menjadi aset persediaan.</p>
+        <div class="table-wrap"><table class="data-table compact-table report-batch-table"><thead><tr><th>Batch / produk</th><th>Diterima</th><th class="numeric">Qty masuk</th><th class="numeric">Modal/unit</th><th class="numeric">Modal awal batch</th><th class="numeric">Terjual</th><th class="numeric">Harga akhir rata-rata</th><th class="numeric">Penjualan asli</th><th class="numeric">Promo</th><th class="numeric">Penjualan bersih</th><th class="numeric">HPP terjual</th><th class="numeric">Laba kotor batch</th><th class="numeric">OUT / expired / koreksi</th><th class="numeric">Stok tersisa</th><th class="numeric">Nilai stok tersisa</th></tr></thead><tbody id="reports-batches-body"></tbody></table></div>
+        <div id="reports-batches-empty" class="empty-state small-empty" hidden>Belum ada batch atau aktivitas persediaan pada periode ini.</div>
+        <p id="reports-batch-reconciliation" class="report-reconciliation" role="status" aria-live="polite">Rekonsiliasi alokasi batch akan ditampilkan setelah laporan dihitung.</p>
+      </section>
+
+      <section class="report-layout">
+        <article class="glass-panel"><div class="panel-heading"><div><p class="eyebrow">TAX SNAPSHOT</p><h2>Rincian PPN per tarif</h2></div></div><div class="table-wrap"><table class="data-table compact-table"><thead><tr><th>Tarif PPN</th><th class="numeric">Transaksi</th><th class="numeric">Dasar pajak</th><th class="numeric">PPN</th><th class="numeric">Tagihan</th></tr></thead><tbody id="reports-tax-body"></tbody></table></div><div id="reports-tax-empty" class="empty-state small-empty" hidden>Tidak ada transaksi pada periode ini.</div></article>
+        <article class="glass-panel"><div class="panel-heading"><div><p class="eyebrow">PROMOTION SNAPSHOT</p><h2>Rincian promo yang digunakan</h2></div></div><div class="table-wrap"><table class="data-table compact-table"><thead><tr><th>Produk / diskon</th><th class="numeric">Qty</th><th class="numeric">Harga asli</th><th class="numeric">Potongan</th><th class="numeric">Harga akhir</th></tr></thead><tbody id="reports-promos-body"></tbody></table></div><div id="reports-promos-empty" class="empty-state small-empty" hidden>Tidak ada promo yang digunakan.</div></article>
+      </section>
+      <p id="reports-caveat" class="notice-note">Laporan ini memisahkan pendapatan, PPN, HPP, biaya stok non-penjualan, beban operasional, modal pembelian batch dan nilai persediaan akhir.</p>
+    </section>
+  </main>
+</div>
+</body>
+</html>

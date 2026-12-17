@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manajemen Barang — MINI POS</title>
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script defer src="/assets/js/format.js"></script>
+  <script defer src="/assets/js/api.js"></script>
+  <script defer src="/assets/js/app.js"></script>
+  <script defer src="/assets/js/modules/products.js"></script>
+  <style>
+    .products-page .panel { margin-top: 0; }
+    .products-toolbar { display:grid; grid-template-columns:minmax(220px,1.5fr) minmax(140px,.7fr) auto auto; gap:12px; align-items:end; margin-bottom:18px; }
+    .products-toolbar label { min-width:0; }
+    .products-toolbar select { width:100%; min-height:42px; padding:10px 12px; border:1px solid #dce2eb; border-radius:9px; background:#fff; color:#172033; font:14px 'DM Sans',Arial,sans-serif; }
+    .products-check { display:flex; flex-direction:row; align-items:center; gap:8px; min-height:42px; white-space:nowrap; }
+    .products-check input { width:16px; height:16px; }
+    .products-table-wrap { width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:12px; }
+    .products-table { width:100%; border-collapse:collapse; min-width:980px; font-size:13px; }
+    .products-table th,.products-table td { padding:12px 13px; text-align:left; border-bottom:1px solid var(--line); vertical-align:middle; }
+    .products-table th { background:#f8faff; color:#68748a; font-size:11px; letter-spacing:.04em; text-transform:uppercase; }
+    .products-table tbody tr:last-child td { border-bottom:0; }
+    .products-table td.numeric,.products-table th.numeric { text-align:right; font-variant-numeric:tabular-nums; }
+    .products-actions { display:flex; gap:7px; justify-content:flex-end; white-space:nowrap; }
+    .products-actions .button { padding:8px 10px; font-size:12px; }
+    .products-status { display:inline-flex; padding:4px 8px; border-radius:999px; background:#e8f7ef; color:#187346; font-size:11px; font-weight:700; }
+    .products-status.inactive { background:#f0f1f4; color:#687083; }
+    .products-status.low { background:#fff3df; color:#9a5b00; }
+    .products-inline-message { min-height:20px; margin:0 0 12px; color:var(--muted); font-size:12px; }
+    .products-empty { padding:28px 14px; text-align:center; color:var(--muted); }
+    .products-dialog { width:min(520px,calc(100% - 28px)); max-height:calc(100% - 32px); padding:0; border:1px solid var(--line); border-radius:18px; box-shadow:0 24px 80px #13213c33; }
+    .products-dialog::backdrop { background:#101a2d70; backdrop-filter:blur(3px); }
+    .products-dialog form { padding:24px; }
+    .products-dialog h2 { margin-bottom:18px; }
+    .products-dialog-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:8px; }
+    .products-help { margin:0; color:var(--muted); font-size:11px; }
+    @media(max-width:850px) { .products-toolbar { grid-template-columns:1fr 1fr; } }
+    @media(max-width:560px) { .products-toolbar { grid-template-columns:1fr; } .products-toolbar .button { width:100%; } .products-dialog form { padding:19px; } }
+  </style>
+</head>
+<body data-page="products" class="products-page">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/dashboard.html"><span class="brand-mark">MP</span><span>MINI POS<small>Management System</small></span></a>
+      <nav><a href="/dashboard.html"><span class="nav-symbol">◫</span>Dashboard</a><a class="active" href="/pages/products.html"><span class="nav-symbol">▦</span>Manajemen Barang</a><a href="/pages/inventory.html"><span class="nav-symbol">▤</span>Pengelolaan Stok</a><a href="/pages/transactions.html"><span class="nav-symbol">＋</span>Transaksi Penjualan</a><a href="/pages/history.html"><span class="nav-symbol">◷</span>Riwayat Transaksi</a><a href="/pages/reports.html"><span class="nav-symbol">▥</span>Laporan Keuangan</a></nav>
+      <button class="button button-quiet" type="button" data-logout>Logout</button>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div><p class="eyebrow">MASTER DATA / BAHRAM</p><h1>Manajemen Barang</h1></div>
+        <div class="topbar-actions"><button class="theme-toggle" type="button" data-theme-toggle aria-label="Ganti tema"><span data-theme-icon>☼</span></button><div class="admin-chip">Admin: <strong data-admin-name>...</strong></div>
+      </div></header>
+
+      <section class="panel" aria-labelledby="products-heading">
+        <div class="panel-heading">
+          <div><p class="eyebrow">PRODUCT CATALOG</p><h2 id="products-heading">Daftar Barang</h2></div>
+          <button id="product-add" class="button button-primary" type="button">+ Tambah Barang</button>
+        </div>
+
+        <div class="products-toolbar">
+          <label for="product-search">Cari kode atau nama barang
+            <input id="product-search" type="search" maxlength="120" placeholder="Contoh: KOPI-001 atau Kopi">
+          </label>
+          <label for="product-status">Status barang
+            <select id="product-status">
+              <option value="active">Aktif</option>
+              <option value="inactive">Nonaktif</option>
+              <option value="all">Semua</option>
+            </select>
+          </label>
+          <label class="products-check" for="product-low-stock"><input id="product-low-stock" type="checkbox"> Stok menipis</label>
+          <button id="product-refresh" class="button button-secondary" type="button">Muat Ulang</button>
+        </div>
+
+        <p id="products-message" class="products-inline-message" role="status" aria-live="polite"></p>
+        <div class="products-table-wrap">
+          <table class="products-table">
+            <thead><tr><th>ID</th><th>Kode</th><th>Nama Barang</th><th class="numeric">Harga Asli</th><th class="numeric">Harga Akhir</th><th>Promo</th><th class="numeric">Stok</th><th class="numeric">Min. Stok</th><th>Status</th><th class="numeric">Aksi</th></tr></thead>
+            <tbody id="products-table-body"></tbody>
+          </table>
+          <div id="products-empty" class="products-empty" hidden>Belum ada barang yang sesuai dengan filter.</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="product-dialog" class="products-dialog" aria-labelledby="product-dialog-title">
+    <form id="product-form" class="stack">
+      <div><p class="eyebrow">PRODUCT DATA</p><h2 id="product-dialog-title">Tambah Barang</h2></div>
+      <input name="id" type="hidden">
+      <label for="product-code">Kode barang
+        <input id="product-code" name="product_code" type="text" maxlength="40" autocomplete="off" required>
+      </label>
+      <label for="product-name">Nama barang
+        <input id="product-name" name="name" type="text" maxlength="120" autocomplete="off" required>
+      </label>
+      <label for="product-price">Harga jual (Rupiah)
+        <input id="product-price" name="price" type="number" min="1" max="9007199254740991" step="1" inputmode="numeric" required>
+      </label>
+      <label for="product-min-stock">Batas stok minimum
+        <input id="product-min-stock" name="min_stock" type="number" min="0" max="4294967295" step="1" inputmode="numeric" required>
+      </label>
+      <p class="products-help">Stok awal barang baru selalu 0. Perubahan jumlah stok hanya melalui modul Pengelolaan Stok atau transaksi penjualan.</p>
+      <p id="product-form-message" class="form-message" role="alert" aria-live="assertive"></p>
+      <div class="products-dialog-actions">
+        <button id="product-cancel" class="button button-quiet" type="button">Batal</button>
+        <button id="product-save" class="button button-primary" type="submit">Simpan Barang</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
