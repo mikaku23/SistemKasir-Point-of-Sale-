@@ -76,7 +76,7 @@ api_require_csrf() {
 api_emit() {
     local reason='OK'
     case "$API_STATUS" in
-        200) reason='OK' ;; 400) reason='Bad Request' ;; 401) reason='Unauthorized' ;;
+        200) reason='OK' ;; 503) reason='Service Unavailable' ;; 400) reason='Bad Request' ;; 401) reason='Unauthorized' ;;
         403) reason='Forbidden' ;; 404) reason='Not Found' ;; 405) reason='Method Not Allowed' ;;
         409) reason='Conflict' ;; 413) reason='Payload Too Large' ;; 415) reason='Unsupported Media Type' ;;
         422) reason='Unprocessable Entity' ;; 500) reason='Internal Server Error' ;; *) reason='Error' ;;
@@ -96,6 +96,10 @@ api_main() {
         api_read_body || { api_emit; return; }
     fi
     case "$API_ACTION" in
+        system.health)
+            [[ "$API_METHOD" == 'GET' ]] || { api_set_error 405 'system.health hanya menerima GET.'; api_emit; return; }
+            if db_ping; then api_set_success 'Sistem terhubung.' '{"status":"connected"}'
+            else api_set_error 503 'Layanan database tidak tersedia.'; fi ;;
         auth.login)
             [[ "$API_METHOD" == 'POST' ]] || { api_set_error 405 'auth.login harus POST.'; api_emit; return; }
             api_route_auth_login ;;

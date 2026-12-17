@@ -1,10 +1,12 @@
 # Panduan Memindahkan MINI POS dari Source Ubuntu Awal ke v3.0
 
+> **Catatan untuk v4.3:** Dokumen ini adalah panduan historis upgrade dari source/database awal ke skema database v3.0. Untuk memasang pembaruan Web GUI v4.3 di atas proyek Ubuntu v3.0 yang sudah berjalan, gunakan `docs/UBUNTU_INSTALL_V4.3.md`. v4.0 tidak memerlukan migration database baru.
+
 Dokumen ini dibuat untuk kondisi proyek lokal Ubuntu yang masih memakai source dasar, sedangkan source Windows sudah berkembang melalui v1, v2, v2.1, v2.2, v2.2.3, dan v3.0.
 
 ## Isi paket
 
-Paket ini menggunakan source final `v3/MINI_POS_v3.0` dari arsip pengembangan. Seluruh source CLI, backend Bash, CGI API, Web GUI, stylesheet, dokumentasi, dan test suite v3.0 dipertahankan. `VERSION` berisi `3.0.0`.
+Paket ini menggunakan source final `v3/MINI_POS_v3.0` dari arsip pengembangan. Dokumen ini menjelaskan struktur paket historis v3.0 yang dahulu menggunakan `VERSION` `3.0.0`. Arsip saat ini adalah rilis v4.3.0 dengan perubahan Web GUI; business logic dan skema databasenya tetap berbasis v3.0.
 
 Tambahan khusus Ubuntu di paket final:
 

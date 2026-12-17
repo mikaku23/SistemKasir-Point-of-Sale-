@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f5f7fa"><title>Kesimpulan Keuangan — MINI POS</title>
-  <link rel="stylesheet" href="/assets/css/style.css">
-  <script defer src="/assets/js/format.js"></script>
-  <script defer src="/assets/js/api.js"></script>
-  <script defer src="/assets/js/app.js"></script>
-  <script defer src="/assets/js/modules/reports.js"></script>
+  <link rel="stylesheet" href="/assets/css/style.css?v=4.4.0">
+  <script defer src="/assets/js/format.js?v=4.4.0"></script>
+  <script defer src="/assets/js/api.js?v=4.4.0"></script>
+  <script defer src="/assets/js/app.js?v=4.4.0"></script>
+  <script defer src="/assets/js/modules/reports.js?v=4.4.0"></script>
 </head>
 <body data-page="reports">
 <div class="app-shell">
@@ -22,7 +22,7 @@
       <a href="/pages/history.html"><span class="nav-symbol">◷</span>Riwayat Transaksi</a>
       <a class="active" href="/pages/reports.html"><span class="nav-symbol">▥</span>Laporan Keuangan</a>
     </nav>
-    <div class="sidebar-bottom"><span class="system-indicator"><i></i> Sistem terhubung</span><button class="button button-quiet" type="button" data-logout>Keluar</button></div>
+    <div class="sidebar-bottom"><div class="system-indicator" data-system-status data-state="checking" role="status"><i class="status-dot" aria-hidden="true"></i><span class="system-status-copy"><span data-system-label>Memeriksa koneksi...</span><small>Backend Bash + MariaDB</small></span></div><button class="button button-quiet sidebar-logout" type="button" data-logout>Keluar</button></div>
   </aside>
 
   <main class="main-content">
@@ -69,19 +69,6 @@
         <article class="metric-card"><span>PPN dibayar pembeli</span><strong data-report="tax_collected">—</strong><small>Pungutan pajak; bukan omzet atau laba toko</small></article>
         <article class="metric-card"><span>Total tagihan pelanggan</span><strong data-report="payment_total">—</strong><small>Penjualan bersih + PPN</small></article>
       </section>
-
-      <article class="glass-panel report-equation-panel">
-        <div class="panel-heading"><div><p class="eyebrow">RUMUS INTI</p><h2>Bagaimana keuntungan dihitung?</h2></div><span class="soft-badge">HPP berbasis batch FEFO</span></div>
-        <div class="report-equation-flow">
-          <div><span>1</span><strong>Hasil penjualan bersih</strong><small>Harga akhir setelah promo × jumlah terjual</small></div>
-          <b>−</b>
-          <div><span>2</span><strong>Modal barang terjual (HPP)</strong><small>Modal/unit batch × jumlah dari batch yang terjual</small></div>
-          <b>=</b>
-          <div class="equation-result"><span>3</span><strong>Laba kotor</strong><small>Keuntungan dari kegiatan penjualan</small></div>
-        </div>
-        <p class="notice-note">Modal seluruh batch ditampilkan sebagai informasi investasi/pembelian stok, tetapi tidak dikurangi sekaligus dari penjualan periode ini. Unit yang belum terjual masih menjadi persediaan. PPN dibayar pembeli dan ditampilkan terpisah dari pendapatan toko.</p>
-      </article>
-
       <div class="report-summary-footer">
         <div><strong>Ingin memeriksa asal setiap angka?</strong><p>Buka rincian untuk melihat batch, jumlah terjual, modal per unit, promo, PPN, OUT, expired, dan rekonsiliasi.</p></div>
         <button id="reports-details-toggle" class="button button-primary" type="button" aria-expanded="false" aria-controls="reports-details" disabled> Lihat Detail Laporan </button>

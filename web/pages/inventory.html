@@ -4,17 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pengelolaan Stok — MINI POS</title>
-  <link rel="stylesheet" href="/assets/css/style.css">
-  <script defer src="/assets/js/format.js"></script>
-  <script defer src="/assets/js/api.js"></script>
-  <script defer src="/assets/js/app.js"></script>
-  <script defer src="/assets/js/modules/inventory.js"></script>
+  <link rel="stylesheet" href="/assets/css/style.css?v=4.4.0">
+  <script defer src="/assets/js/format.js?v=4.4.0"></script>
+  <script defer src="/assets/js/api.js?v=4.4.0"></script>
+  <script defer src="/assets/js/app.js?v=4.4.0"></script>
+  <script defer src="/assets/js/modules/inventory.js?v=4.4.0"></script>
   <style>
     .inventory-page .panel { margin-top:0; }
     .inventory-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:22px; }
-    .inventory-metric { padding:17px 19px; background:#fff; border:1px solid var(--line); border-radius:13px; }
-    .inventory-metric span { display:block; color:var(--muted); font-size:11px; }
-    .inventory-metric strong { display:block; margin-top:8px; color:var(--navy); font:800 23px Manrope,Arial,sans-serif; font-variant-numeric:tabular-nums; }
+    /* Layout only: the shared stylesheet controls card colors for Light/Dark. */
+    .inventory-metric { min-width:0; min-height:90px; padding:18px 20px; border-radius:16px; }
+    .inventory-metric span { display:block; font-size:13px; font-weight:700; }
+    .inventory-metric strong { display:block; margin-top:9px; font-size:25px; font-weight:800; font-variant-numeric:tabular-nums; }
     .inventory-toolbar { display:grid; grid-template-columns:minmax(220px,1fr) auto auto; gap:12px; align-items:end; margin-bottom:17px; }
     .inventory-toolbar .check { display:flex; flex-direction:row; align-items:center; gap:8px; min-height:42px; white-space:nowrap; }
     .inventory-toolbar .check input { width:16px; height:16px; }
@@ -22,14 +23,14 @@
     .inventory-table-wrap { width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:12px; }
     .inventory-table { width:100%; min-width:1120px; border-collapse:collapse; font-size:12px; }
     .inventory-table th,.inventory-table td { padding:12px 11px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
-    .inventory-table th { color:#68748a; background:#f8faff; font-size:10px; letter-spacing:.05em; text-transform:uppercase; }
+    .inventory-table th { color:var(--muted); background:var(--surface-soft); font-size:11px; letter-spacing:.05em; text-transform:uppercase; }
     .inventory-table tr:last-child td { border-bottom:0; }
     .inventory-table .numeric { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
     .inventory-actions { display:flex; gap:5px; justify-content:flex-end; white-space:nowrap; }
     .inventory-actions .button { padding:7px 9px; font-size:11px; }
-    .inventory-status { display:inline-flex; padding:4px 8px; border-radius:999px; background:#e8f7ef; color:#187346; font-size:10px; font-weight:700; }
-    .inventory-status.low { background:#fff3df; color:#9a5b00; }
-    .inventory-status.unvalued { background:#fdecec; color:#a12a2a; }
+    .inventory-status { display:inline-flex; padding:5px 9px; border-radius:999px; background:rgba(24,131,91,.12); color:var(--success); font-size:11px; font-weight:800; }
+    .inventory-status.low { background:rgba(173,107,13,.13); color:var(--warning); }
+    .inventory-status.unvalued { background:rgba(194,59,75,.13); color:var(--danger); }
     .inventory-message { min-height:20px; margin:0 0 12px; color:var(--muted); font-size:12px; }
     .inventory-empty { padding:28px 14px; text-align:center; color:var(--muted); }
     .inventory-dialog { width:min(520px,calc(100% - 28px)); max-height:calc(100% - 32px); padding:0; border:1px solid var(--line); border-radius:18px; box-shadow:0 24px 80px #13213c33; }
@@ -47,9 +48,8 @@
 <body data-page="inventory" class="inventory-page">
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="/dashboard.html"><span class="brand-mark">MP</span><span>MINI POS<small>Management System</small></span></a>
-      <nav><a href="/dashboard.html"><span class="nav-symbol">◫</span>Dashboard</a><a href="/pages/products.html"><span class="nav-symbol">▦</span>Manajemen Barang</a><a class="active" href="/pages/inventory.html"><span class="nav-symbol">▤</span>Pengelolaan Stok</a><a href="/pages/transactions.html"><span class="nav-symbol">＋</span>Transaksi Penjualan</a><a href="/pages/history.html"><span class="nav-symbol">◷</span>Riwayat Transaksi</a><a href="/pages/reports.html"><span class="nav-symbol">▥</span>Laporan Keuangan</a></nav>
-      <button class="button button-quiet" type="button" data-logout>Logout</button>
+      <a class="brand" href="/dashboard.html"><span class="brand-mark">MP</span><span>MINI POS<small>Point of Sale System</small></span></a>
+      <p class="nav-caption">WORKSPACE</p><nav><a href="/dashboard.html"><span class="nav-symbol">◫</span>Dashboard</a><a href="/pages/products.html"><span class="nav-symbol">▦</span>Manajemen Barang</a><a class="active" href="/pages/inventory.html"><span class="nav-symbol">▤</span>Pengelolaan Stok</a><a href="/pages/transactions.html"><span class="nav-symbol">＋</span>Transaksi Penjualan</a><a href="/pages/history.html"><span class="nav-symbol">◷</span>Riwayat Transaksi</a><a href="/pages/reports.html"><span class="nav-symbol">▥</span>Laporan Keuangan</a></nav><div class="sidebar-bottom"><div class="system-indicator" data-system-status data-state="checking" role="status"><i class="status-dot" aria-hidden="true"></i><span class="system-status-copy"><span data-system-label>Memeriksa koneksi...</span><small>Backend Bash + MariaDB</small></span></div><button class="button button-quiet sidebar-logout" type="button" data-logout>Keluar</button></div>
     </aside>
 
     <main class="main-content">
@@ -58,7 +58,7 @@
         <div class="topbar-actions"><button class="theme-toggle" type="button" data-theme-toggle aria-label="Ganti tema"><span data-theme-icon>☼</span></button><div class="admin-chip">Admin: <strong data-admin-name>...</strong></div>
       </div></header>
 
-      <section class="inventory-metrics" aria-label="Ringkasan persediaan">
+      <section id="inventory-summary-metrics" class="inventory-metrics" aria-label="Ringkasan persediaan">
         <article class="inventory-metric"><span>Produk aktif</span><strong id="inventory-product-count">—</strong></article>
         <article class="inventory-metric"><span>Total unit stok</span><strong id="inventory-total-units">—</strong></article>
         <article class="inventory-metric"><span>Stok menipis</span><strong id="inventory-low-count">—</strong></article>

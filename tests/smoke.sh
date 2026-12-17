@@ -47,6 +47,11 @@ if command -v node >/dev/null 2>&1; then
     node tests/js/api-client.test.cjs
     node tests/js/inventory-ui.test.cjs
     node tests/js/reports-ui.test.cjs
+    node tests/js/v4-ui.test.cjs
+    node tests/js/v4.1-ui.test.cjs
+    node tests/js/v4.3-ui.test.cjs
+    node tests/js/v4.4-theme.test.cjs
+    node tests/js/receipt-pdf.test.cjs
 else
     printf 'SKIP: Node.js tidak tersedia; JavaScript checks tidak dijalankan.\n'
 fi

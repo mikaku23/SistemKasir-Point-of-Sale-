@@ -13,6 +13,8 @@ CSRF_REQUIRED_RC=0
 SESSION_CALLS=0
 CSRF_CALLS=0
 ROUTE_CALLS=0
+HEALTH_CALLS=0
+db_ping() { HEALTH_CALLS=$((HEALTH_CALLS+1)); return 0; }
 # Override boundary functions after sourcing the real router.
 api_require_session() { SESSION_CALLS=$((SESSION_CALLS+1)); (( SESSION_REQUIRED_RC == 0 )) || { api_set_error 401 'No session'; return 1; }; }
 api_require_csrf() { CSRF_CALLS=$((CSRF_CALLS+1)); (( CSRF_REQUIRED_RC == 0 )) || { api_set_error 403 'No CSRF'; return 1; }; }
@@ -26,6 +28,11 @@ api_route_products_create() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'o
 api_route_transactions_create() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'ok' 'null'; }
 api_route_transactions_calculate() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'ok' 'null'; }
 api_emit() { EMITTED_STATUS="$API_STATUS"; }
+
+REQUEST_METHOD=GET QUERY_STRING='action=system.health' CONTENT_LENGTH=0
+api_main
+[[ "$EMITTED_STATUS" == 200 && "$HEALTH_CALLS" == 1 && "$SESSION_CALLS" == 0 ]] || fail 'Public system.health must verify DB without requiring a session'
+pass 'Public system.health checks MariaDB without requiring login'
 
 REQUEST_METHOD=GET QUERY_STRING='action=products.list' CONTENT_LENGTH=0
 api_main

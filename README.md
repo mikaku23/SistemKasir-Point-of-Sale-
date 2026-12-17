@@ -1,4 +1,10 @@
-# MINI POS — Point of Sale Administration System (Revisi v3.0)
+# MINI POS — Point of Sale Administration System (Revisi v4.4)
+
+## 0. Catatan rilis v4.4
+
+Rilis v4.4 memperbaiki secara khusus kartu ringkasan Pengelolaan Stok yang masih putih pada tema gelap. Warna tidak lagi didefinisikan berulang pada CSS inline halaman; stylesheet utama mengatur latar, border, label, dan nilai dengan selector prioritas tinggi. Cache-buster diperbarui ke 4.4.0 untuk memaksa browser mengambil aset terbaru. Tidak ada perubahan database.
+
+Lihat `CHANGELOG_V4.4.0.md` dan `docs/UBUNTU_INSTALL_V4.4.md`.
 
 Aplikasi administrasi kasir untuk minimarket/toko kecil. MINI POS mempertahankan satu backend business logic Bash, satu database MySQL/MariaDB, dan dua antarmuka: CLI dan Web GUI.
 
@@ -7,7 +13,13 @@ Aplikasi administrasi kasir untuk minimarket/toko kecil. MINI POS mempertahankan
 - **Web:** HTML, CSS, JavaScript, Apache CGI (`cgi-bin/api.cgi`).
 - **UI:** Aura Cloud Inspired Clear Liquid Glass, Light/Dark, desktop-first dan responsif.
 
-## 1. Catatan rilis v3.0 — Kesimpulan Keuangan
+## 1. Catatan rilis v4.3 — Penyempurnaan Web GUI
+
+Rilis v4.3 dibangun dari paket Ubuntu v3.0 yang telah menjadi basis lokal. Perubahan berfokus pada konsistensi identitas Admin, pusat petunjuk di samping tombol tema, status koneksi backend Bash/CGI dan MariaDB di sidebar, perbaikan kontras Light/Dark untuk kartu stok serta pengaturan PPN/promo, dan struk pembayaran dengan unduhan PDF langsung. Rumus inti laba berbasis batch FEFO dipindahkan dari halaman laporan ke pusat petunjuk agar halaman laporan tetap ringkas. API, business logic Bash, CLI, dan skema database v3.0 tetap dipertahankan; tidak ada migrasi database baru pada v4.3.
+
+Lihat `docs/RELEASE_V4.3.md` dan `docs/UBUNTU_INSTALL_V4.3.md` untuk instalasi source serta deployment Web GUI Apache.
+
+## 2. Catatan rilis v3.0 — Kesimpulan Keuangan
 
 Rilis v3.0 memfokuskan halaman Laporan Keuangan pada kesimpulan periode terlebih dahulu. Web menampilkan penjualan bersih, HPP batch terjual, laba kotor, laba bersih operasional tercatat, modal seluruh batch, modal batch periode, stok terjual/tersisa, hasil penjualan dari alokasi batch, serta nilai persediaan saat ini. Rincian batch, FEFO, pajak, promo, produk, dan grafik baru terbuka melalui tombol **Lihat Detail Laporan**. CLI juga menampilkan kesimpulan terlebih dahulu dan menyediakan pilihan untuk melihat rincian.
 
@@ -15,17 +27,17 @@ Rumus dibuat eksplisit: laba kotor = penjualan bersih setelah promo − HPP batc
 
 Tidak ada perubahan struktur database atau migration. Lihat `docs/FINANCIAL_REPORT_V3_0.md` dan `PATCH_INSTRUCTIONS.md`.
 
-## 2. Catatan rilis v2.2.3
+## 3. Catatan rilis v2.2.3
 
 Rilis v2.2.3 memperbaiki validasi payload pada endpoint `transactions.calculate` agar kompatibel dengan jq.exe yang digunakan Git Bash/MSYS. Validasi item dilakukan satu per satu dan output jq ditangkap sebelum diproses Bash. Hak akses session, CSRF, validasi tipe data, batas angka, dan perhitungan server tetap dipertahankan.
 
-## 3. Catatan rilis v2.2
+## 4. Catatan rilis v2.2
 
 Rilis v2.2 memperjelas laporan laba per batch, rekonsiliasi omzet/HPP batch, status produk campuran pada tampilan semua barang, format Rupiah Indonesia, serta metrik uang diterima/kembalian dan saldo persediaan. **Tidak ada migration database baru** dibanding v2.1; pertahankan database yang sudah digunakan dan jangan import ulang schema atau migration.
 
 Lihat `docs/FINANCIAL_REPORT_V3_0.md` untuk rumus laporan v3.0 dan `docs/FINANCIAL_REPORT_AND_BATCH_PROFIT_V2_2.md` untuk aturan dasar batch dan `PATCH_INSTRUCTIONS.md` untuk memperbarui source dari v2.1 tanpa mengubah database.
 
-## 4. Arsitektur
+## 5. Arsitektur
 
 ```text
 Terminal CLI (Bash) -------------------------------+
@@ -44,7 +56,7 @@ Browser -> Apache -> HTML/CSS/JS -> Bash CGI API ---+
 
 CLI dan Web menggunakan fungsi bisnis yang sama. JavaScript hanya mengelola tampilan dan request; harga, promo, PPN, HPP, stok, FEFO, validasi, transaksi atomik, riwayat, dan laporan diproses oleh Bash/MySQL.
 
-## 5. Fitur dan aturan bisnis utama
+## 6. Fitur dan aturan bisnis utama
 
 ### Manajemen barang
 - Barang baru selalu dibuat dengan `is_active=1` dan stok awal 0.
@@ -81,7 +93,7 @@ CLI dan Web menggunakan fungsi bisnis yang sama. JavaScript hanya mengelola tamp
 - Jika ada HPP atau nilai pengurangan stok historis yang belum diketahui, laporan menandai perhitungan biaya belum lengkap dan tidak menganggap nilai kosong sebagai nol.
 - Hasil operasional adalah hasil berdasarkan biaya yang tercatat, bukan laporan akuntansi/audit lengkap.
 
-## 6. Persyaratan
+## 7. Persyaratan
 
 | Komponen | Ketentuan |
 |---|---|
@@ -95,7 +107,7 @@ CLI dan Web menggunakan fungsi bisnis yang sama. JavaScript hanya mengelola tamp
 
 Windows: gunakan Git Bash pada terminal VS Code untuk CLI. PowerShell bukan Bash. Untuk Web CGI gunakan Ubuntu atau WSL2 dengan Apache; Live Server dan `python -m http.server` tidak menjalankan Bash CGI.
 
-## 7. Instalasi database
+## 8. Instalasi database
 
 Pilih **satu** skenario berikut. Jangan menjalankan `schema.sql` dan migration pada database yang sama.
 
@@ -126,7 +138,7 @@ Jangan jalankan `schema.sql` atau `seed.sql` pada database lama yang berisi data
 
 Jika database lama belum memiliki costing/operating_expenses, migrasikan dulu dengan `database/migrations/20261202_add_costing_and_operating_expenses.sql` hanya bila kolom/tabel tersebut memang belum ada, lalu jalankan migration v2. Jangan menjalankan migration ALTER yang sama dua kali.
 
-## 8. Konfigurasi koneksi
+## 9. Konfigurasi koneksi
 
 ```bash
 cp config/database.conf.example config/database.conf
@@ -164,7 +176,7 @@ mysql --defaults-extra-file="$PWD/config/database.conf" -e "SELECT DATABASE(), C
 
 Saat CLI mulai, aplikasi juga menguji hak `CREATE TEMPORARY TABLES` dan memberi pesan bantuan jika belum tersedia.
 
-## 9. Windows — jalankan CLI di Git Bash
+## 10. Windows — jalankan CLI di Git Bash
 
 1. Jalankan MySQL Laragon/XAMPP.
 2. Ekstrak ZIP, lalu buka folder proyek di VS Code.
@@ -193,7 +205,7 @@ bash bin/pos.sh
 
 Menu utama: Manajemen Barang, Pengelolaan Stok, Transaksi Penjualan (PPN/Promo/Checkout), Riwayat Transaksi, Laporan Keuangan, Logout.
 
-## 10. Ubuntu — CLI dan Web GUI
+## 11. Ubuntu — CLI dan Web GUI
 
 Instal dependensi:
 
@@ -271,7 +283,7 @@ Contoh setiap hari pukul 00:10 waktu server:
 
 Pastikan zona waktu MySQL dan sistem server sesuai zona waktu operasional toko.
 
-## 11. Uji otomatis dan batas verifikasi
+## 12. Uji otomatis dan batas verifikasi
 
 ```bash
 bash tests/smoke.sh
@@ -281,7 +293,7 @@ find web -type f -name '*.js' -print0 | xargs -0 -n1 node --check
 
 Smoke test memakai database mock untuk menguji aturan bisnis, API/router, validasi, Bash/JS, dan permission. Itu bukan pengganti pengujian end-to-end MySQL/MariaDB dan Apache pada komputer pengguna. Sebelum dipakai untuk transaksi sungguhan, uji stock-in, FEFO, expiry, adjustment, PPN, promo, transaksi berhasil/rollback, history, dan report pada database pengujian.
 
-## 12. Struktur penting
+## 13. Struktur penting
 
 - `bin/pos.sh` — entry point CLI.
 - `bin/setup.sh` — membuat Admin pertama.
@@ -302,3 +314,8 @@ Nama file dan fungsi teknis menggunakan `snake_case` serta bahasa Inggris untuk 
 ## Catatan smoke test di Windows Git Bash
 
 Permission session `700/600` tetap dipaksa dan diverifikasi di Linux. Git Bash berjalan di atas NTFS ACL sehingga smoke test Windows memvalidasi operasi session tetapi melewati pembandingan bit POSIX yang tidak otoritatif. Lihat `docs/WINDOWS_GIT_BASH_TESTING.md`.
+
+
+## Rilis v4.3
+
+Pembaruan 4.3 menormalkan shell navigasi di semua halaman, membuat pusat petunjuk tersedia termasuk halaman login, menstabilkan tema gelap/terang untuk kartu stok dan pengaturan transaksi yang memakai CSS lama, meningkatkan keterbacaan dan konsistensi font, menghilangkan rumus inti dari halaman laporan (rumus tetap ada di Petunjuk), serta menyempurnakan struk thermal dan PDF yang diunduh. Business logic Bash, API, CLI, dan schema database v3.0 tetap dipertahankan; v4.3 menambahkan health endpoint minimal untuk indikator koneksi.

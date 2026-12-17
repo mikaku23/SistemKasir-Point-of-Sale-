@@ -8,7 +8,7 @@ TARGET_INPUT="${1:-}"
 
 usage() {
     echo "Usage: bash bin/install-ubuntu-source.sh /home/USER/SistemKasir-Point-of-Sale"
-    echo 'Run this script from an extracted MINI_POS_v3.0_UBUNTU_FINAL package.'
+    echo 'Run this script from an extracted MINI_POS_v4.4_UBUNTU_FINAL package.'
 }
 
 if [[ -z "$TARGET_INPUT" ]]; then
@@ -27,7 +27,7 @@ if [[ "$TARGET_DIR" == "$SOURCE_DIR" ]]; then
 fi
 if [[ ! -f "$TARGET_DIR/config/database.conf" ]]; then
     echo "ERROR: $TARGET_DIR/config/database.conf tidak ditemukan." >&2
-    echo 'Pulihkan config/database.conf dari backup lama sebelum memasang source v3.0.' >&2
+    echo 'Pulihkan config/database.conf dari backup lama sebelum memasang source v4.4.' >&2
     exit 1
 fi
 
@@ -36,7 +36,7 @@ BACKUP_DIR="${HOME}/mini-pos-backups"
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
 STAMP="$(date +%Y%m%d_%H%M%S)"
-SOURCE_BACKUP="$BACKUP_DIR/source_before_v3_${STAMP}.tar.gz"
+SOURCE_BACKUP="$BACKUP_DIR/source_before_v4_4_${STAMP}.tar.gz"
 
 echo "Membuat backup source lama: $SOURCE_BACKUP"
 tar --exclude='./.git' -czf "$SOURCE_BACKUP" -C "$TARGET_DIR" .
@@ -55,17 +55,16 @@ chmod 700 "$TARGET_DIR/storage/sessions"
 chmod 600 "$TARGET_DIR/config/database.conf"
 chmod +x "$TARGET_DIR/bin/pos.sh" "$TARGET_DIR/bin/setup.sh" \
     "$TARGET_DIR/bin/expire-stock.sh" "$TARGET_DIR/bin/upgrade-db-v3.sh" \
-    "$TARGET_DIR/bin/install-ubuntu-source.sh" "$TARGET_DIR/cgi-bin/api.cgi"
+    "$TARGET_DIR/bin/install-ubuntu-source.sh" "$TARGET_DIR/bin/deploy-web-ubuntu.sh" "$TARGET_DIR/cgi-bin/api.cgi"
 
 echo
-echo 'SOURCE v3.0 BERHASIL DIPASANG.'
+echo 'SOURCE v4.4 BERHASIL DIPASANG.'
 echo "Folder proyek : $TARGET_DIR"
 echo "Backup source : $SOURCE_BACKUP"
 echo 'config/database.conf, storage/sessions, dan .git dipertahankan.'
 echo
 echo 'Langkah berikutnya:'
 echo "  cd '$TARGET_DIR'"
-echo '  bash bin/upgrade-db-v3.sh --check'
-echo '  bash bin/upgrade-db-v3.sh --apply'
 echo '  bash tests/smoke.sh'
-echo '  bash bin/pos.sh'
+echo '  bash bin/deploy-web-ubuntu.sh /var/www/mini-pos'
+echo 'Catatan: v4.4 hanya memperbaiki UI; tidak memerlukan migrasi database.'

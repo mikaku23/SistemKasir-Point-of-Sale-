@@ -20,7 +20,7 @@
     const promoBody = $('#promo-table-body');
     const promoMessage = $('#promo-message');
 
-    const state = { products: [], quote: null, quoteVersion: 0, busy: false, promos: [] };
+    const state = { products: [], quote: null, quoteVersion: 0, busy: false, promos: [], lastReceipt: null };
     const rupiah = value => window.MINIPOS_FORMAT.idr(value ?? 0);
     const text = (target, value, error = false) => { target.textContent = value; target.style.color = error ? '#b42318' : ''; };
     const safe = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
@@ -206,51 +206,297 @@
     const receiptDialog = $('#sale-receipt-dialog');
     const receiptContent = $('#sale-receipt-content');
     const addReceiptRow = (parent, label, value, className = '') => {
-      const row = document.createElement('div'); row.className = `receipt-total-row${className ? ` ${className}` : ''}`;
-      const left = document.createElement('span'), right = document.createElement('strong');
-      left.textContent = label; right.textContent = value; row.append(left, right); parent.append(row);
+      const row = document.createElement('div');
+      row.className = `receipt-total-row${className ? ` ${className}` : ''}`;
+      const left = document.createElement('span');
+      const right = document.createElement('strong');
+      left.textContent = label;
+      right.textContent = value;
+      row.append(left, right);
+      parent.append(row);
+    };
+    const addReceiptRule = parent => {
+      const rule = document.createElement('div');
+      rule.className = 'receipt-rule';
+      rule.setAttribute('aria-hidden', 'true');
+      rule.textContent = '----------------------------------------';
+      parent.append(rule);
     };
     const showReceipt = detail => {
+      state.lastReceipt = detail;
       receiptContent.replaceChildren();
-      const brand = document.createElement('div'); brand.className = 'receipt-brand'; brand.textContent = 'MINI POS'; receiptContent.append(brand);
-      const subtitle = document.createElement('div'); subtitle.className = 'receipt-subtitle'; subtitle.textContent = 'BUKTI PEMBAYARAN'; receiptContent.append(subtitle);
-      const meta = document.createElement('div'); meta.className = 'receipt-meta';
-      [['Invoice', detail.invoice_number], ['Tanggal', detail.created_at], ['Kasir', detail.cashier || 'Admin']].forEach(([label, value]) => {
-        const term=document.createElement('span'), content=document.createElement('strong'); term.textContent=label; content.textContent=String(value ?? '-'); meta.append(term,content);
+
+      const addText = (className, value) => {
+        const node = document.createElement('div');
+        node.className = className;
+        node.textContent = value;
+        receiptContent.append(node);
+        return node;
+      };
+      addText('receipt-brand', 'MINI POS');
+      addText('receipt-subtitle', 'POINT OF SALE  |  STRUK PEMBAYARAN');
+      addText('receipt-store-note', 'BUKTI TRANSAKSI PENJUALAN');
+      addReceiptRule(receiptContent);
+
+      const meta = document.createElement('div');
+      meta.className = 'receipt-meta';
+      [
+        ['No. Struk', detail.invoice_number],
+        ['Tanggal', detail.created_at],
+        ['Kasir', detail.cashier || 'Admin'],
+      ].forEach(([label, value]) => {
+        const term = document.createElement('span');
+        const content = document.createElement('strong');
+        term.textContent = label;
+        content.textContent = String(value ?? '-');
+        meta.append(term, content);
       });
       receiptContent.append(meta);
-      const items = document.createElement('div'); items.className = 'receipt-items';
+      addReceiptRule(receiptContent);
+
+      const itemHeading = document.createElement('div');
+      itemHeading.className = 'receipt-section-label';
+      itemHeading.textContent = 'DAFTAR BARANG';
+      receiptContent.append(itemHeading);
+
+      const items = document.createElement('div');
+      items.className = 'receipt-items';
+      let itemCount = 0;
+      let originalTotal = 0;
       (detail.items || []).forEach(item => {
-        const block=document.createElement('div'); block.className='receipt-item';
-        const name=document.createElement('div'); name.className='receipt-item-name'; name.textContent=`${item.product_code || '-'} - ${item.name || '-'}`;
-        const line=document.createElement('div'); line.textContent=`${item.quantity} x ${rupiah(item.unit_price)} = ${rupiah(item.subtotal)}`;
-        const info=document.createElement('div'); info.className='receipt-item-meta';
-        const discount=Number(item.discount_subtotal || 0), promo=Number(item.promo_percent || 0);
-        info.textContent=promo>0 ? `Harga asli ${rupiah(item.original_unit_price)} | Promo ${promo}% | Hemat ${rupiah(discount)}` : `Harga satuan ${rupiah(item.original_unit_price)}`;
-        block.append(name,line,info);
-        (item.batch_allocations || []).forEach(batch => {
-          const source=document.createElement('div'); source.className='receipt-item-meta';
-          source.textContent=`Batch #${batch.batch_id}: ${batch.quantity} unit · Modal/unit ${rupiah(batch.unit_cost)} · HPP ${rupiah(batch.cost_total)} · Expired ${batch.expires_on || 'Tanpa expired'}`;
-          block.append(source);
-        });
+        const quantity = Number(item.quantity || 0);
+        const originalPrice = Number(item.original_unit_price ?? item.unit_price ?? 0);
+        itemCount += quantity;
+        originalTotal += originalPrice * quantity;
+        const block = document.createElement('div');
+        block.className = 'receipt-item';
+        const name = document.createElement('div');
+        name.className = 'receipt-item-name';
+        name.textContent = `${item.product_code || '-'}  ${item.name || '-'}`;
+        const line = document.createElement('div');
+        line.className = 'receipt-item-line';
+        const calculation = document.createElement('span');
+        calculation.textContent = `${quantity} x ${rupiah(item.unit_price)}`;
+        const amount = document.createElement('strong');
+        amount.textContent = rupiah(item.subtotal);
+        line.append(calculation, amount);
+        block.append(name, line);
+        const promo = Number(item.promo_percent || 0);
+        const discount = Number(item.discount_subtotal || 0);
+        if (promo > 0 && discount > 0) {
+          const promoInfo = document.createElement('div');
+          promoInfo.className = 'receipt-item-meta';
+          promoInfo.textContent = `PROMO ${promo}%  HEMAT ${rupiah(discount)}`;
+          block.append(promoInfo);
+        }
         items.append(block);
       });
       receiptContent.append(items);
-      const totals=document.createElement('div'); totals.className='receipt-totals';
-      addReceiptRow(totals,'Subtotal setelah promo',rupiah(detail.subtotal));
-      addReceiptRow(totals,'Potongan promo',rupiah(detail.discount_total));
-      addReceiptRow(totals,`PPN (${detail.tax_percent || 0}%)`,rupiah(detail.tax_amount));
-      addReceiptRow(totals,'TOTAL BAYAR',rupiah(detail.total),'receipt-total-grand');
-      addReceiptRow(totals,'Uang diterima',rupiah(detail.paid));
-      addReceiptRow(totals,'KEMBALIAN',rupiah(detail.change_amount));
+      addReceiptRule(receiptContent);
+
+      const totals = document.createElement('div');
+      totals.className = 'receipt-totals';
+      addReceiptRow(totals, 'Total Item', String(itemCount));
+      if (Number(detail.discount_total || 0) > 0) {
+        addReceiptRow(totals, 'Total Harga Normal', rupiah(originalTotal));
+        addReceiptRow(totals, 'Total Disc.', rupiah(detail.discount_total));
+      }
+      addReceiptRow(totals, 'Total Belanja', rupiah(detail.subtotal));
+      if (Number(detail.tax_percent || 0) > 0) {
+        addReceiptRow(totals, 'DPP', rupiah(detail.subtotal));
+        addReceiptRow(totals, `PPN ${detail.tax_percent}%`, rupiah(detail.tax_amount));
+      }
+      addReceiptRow(totals, 'TOTAL BAYAR', rupiah(detail.total), 'receipt-total-grand');
+      addReceiptRow(totals, 'Uang diterima', rupiah(detail.paid));
+      addReceiptRow(totals, 'Kembalian', rupiah(detail.change_amount), 'receipt-change');
       receiptContent.append(totals);
-      const thanks=document.createElement('div'); thanks.className='receipt-thanks'; thanks.textContent='Terima kasih telah berbelanja.'; receiptContent.append(thanks);
-      if (!receiptDialog.open) receiptDialog.showModal();
+      addReceiptRule(receiptContent);
+      addText('receipt-thanks', 'TERIMA KASIH ATAS KUNJUNGAN ANDA');
+      addText('receipt-footnote', 'Simpan struk ini sebagai bukti pembayaran.');
+      addText('receipt-footnote receipt-system-note', 'MINI POS  |  POINT OF SALE SYSTEM');
+
+      if (!receiptDialog.open) {
+        if (typeof receiptDialog.showModal === 'function') receiptDialog.showModal();
+        else receiptDialog.setAttribute('open', '');
+      }
+    };
+
+    const pdfSafe = value => String(value ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[×·•]/g, 'x')
+      .replace(/[–—]/g, '-')
+      .replace(/[^\x20-\x7E]/g, '');
+
+    const pdfEscape = value => pdfSafe(value)
+      .replace(/\\/g, '\\\\')
+      .replace(/\(/g, '\\(')
+      .replace(/\)/g, '\\)');
+
+    const downloadReceiptPdf = detail => {
+      if (!detail) return;
+      const pageWidth = 226.77; // 80 mm thermal roll
+      const marginX = 13;
+      const usableWidth = pageWidth - marginX * 2;
+      const lines = [];
+      const add = (text, options = {}) => lines.push({
+        type: 'text', text: pdfSafe(text), size: options.size || 8.2,
+        bold: Boolean(options.bold), align: options.align || 'left', gap: options.gap ?? 3.5,
+      });
+      const pair = (label, value, options = {}) => lines.push({
+        type: 'pair', label: pdfSafe(label), value: pdfSafe(value),
+        size: options.size || 8.0, bold: Boolean(options.bold), gap: options.gap ?? 3.5,
+      });
+      const rule = () => lines.push({ type: 'rule', gap: 10 });
+      const wrap = (value, maxChars = 39) => {
+        const words = pdfSafe(value).split(/\s+/).filter(Boolean);
+        const rows = [];
+        let row = '';
+        for (const word of words) {
+          if (!row) { row = word; continue; }
+          if ((row + ' ' + word).length <= maxChars) row += ' ' + word;
+          else { rows.push(row); row = word; }
+        }
+        if (row) rows.push(row);
+        return rows.length ? rows : ['-'];
+      };
+
+      const items = Array.isArray(detail.items) ? detail.items : [];
+      const totalItems = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+      const originalTotal = items.reduce((sum, item) => sum + Number(item.original_unit_price ?? item.unit_price ?? 0) * Number(item.quantity || 0), 0);
+
+      add('MINI POS', { size: 13, bold: true, align: 'center', gap: 3 });
+      add('POINT OF SALE', { size: 8, bold: true, align: 'center', gap: 2 });
+      add('STRUK PEMBAYARAN', { size: 8, bold: true, align: 'center', gap: 3 });
+      add('BUKTI TRANSAKSI PENJUALAN', { size: 7.5, align: 'center', gap: 5 });
+      rule();
+      pair('No. Struk', detail.invoice_number || '-', { size: 7.5 });
+      pair('Tanggal', detail.created_at || '-', { size: 7.5 });
+      pair('Kasir', detail.cashier || 'Admin', { size: 7.5 });
+      rule();
+      add('DAFTAR BARANG', { size: 8, bold: true, gap: 4 });
+      items.forEach(item => {
+        wrap(`${item.product_code || '-'}  ${item.name || '-'}`, 39)
+          .forEach((row, index) => add(row, { bold: true, size: 8, gap: index === 0 ? 1.8 : 1.2 }));
+        pair(`${Number(item.quantity || 0)} x ${rupiah(item.unit_price)}`, rupiah(item.subtotal), { size: 7.7, gap: 3 });
+        const promo = Number(item.promo_percent || 0);
+        const discount = Number(item.discount_subtotal || 0);
+        if (promo > 0 && discount > 0) add(`PROMO ${promo}%  HEMAT ${rupiah(discount)}`, { size: 7, gap: 3 });
+      });
+      rule();
+      pair('Total Item', String(totalItems));
+      if (Number(detail.discount_total || 0) > 0) {
+        pair('Total Harga Normal', rupiah(originalTotal));
+        pair('Total Disc.', rupiah(detail.discount_total));
+      }
+      pair('Total Belanja', rupiah(detail.subtotal));
+      if (Number(detail.tax_percent || 0) > 0) {
+        pair('DPP', rupiah(detail.subtotal));
+        pair(`PPN ${detail.tax_percent}%`, rupiah(detail.tax_amount));
+      }
+      rule();
+      pair('TOTAL BAYAR', rupiah(detail.total), { size: 9.5, bold: true, gap: 5 });
+      pair('Uang diterima', rupiah(detail.paid), { size: 8 });
+      pair('Kembalian', rupiah(detail.change_amount), { size: 8, bold: true, gap: 5 });
+      rule();
+      add('TERIMA KASIH ATAS KUNJUNGAN ANDA', { size: 7.3, bold: true, align: 'center', gap: 3 });
+      add('Simpan struk ini sebagai bukti pembayaran.', { size: 6.8, align: 'center', gap: 2 });
+      add('MINI POS  |  POINT OF SALE SYSTEM', { size: 6.8, align: 'center', gap: 2 });
+
+      const topMargin = 18;
+      const bottomMargin = 18;
+      const contentHeight = lines.reduce((sum, line) => sum + (line.type === 'rule' ? line.gap : line.size + line.gap), 0);
+      const pageHeight = Math.max(300, Math.ceil(contentHeight + topMargin + bottomMargin));
+      let y = pageHeight - topMargin;
+      const commands = ['0.05 0.05 0.05 rg'];
+      for (const line of lines) {
+        if (line.type === 'rule') {
+          y -= 4;
+          commands.push(`[1.4 2.1] 0 d 0.25 w ${marginX} ${y.toFixed(2)} m ${pageWidth - marginX} ${y.toFixed(2)} l S [] 0 d`);
+          y -= Math.max(5, line.gap - 4);
+          continue;
+        }
+        const font = line.bold ? 'F2' : 'F1';
+        const charWidth = line.size * 0.6; // PDF Courier is fixed-width.
+        if (line.type === 'pair') {
+          const maxChars = Math.floor(usableWidth / charWidth);
+          let label = line.label;
+          const value = line.value;
+          if (label.length + value.length + 1 > maxChars) {
+            const labelLimit = Math.max(3, maxChars - value.length - 1);
+            label = label.length > labelLimit ? `${label.slice(0, Math.max(1, labelLimit - 2))}..` : label;
+          }
+          const valueWidth = value.length * charWidth;
+          const valueX = Math.max(marginX + charWidth * (label.length + 1), pageWidth - marginX - valueWidth);
+          commands.push(`BT /${font} ${line.size} Tf 1 0 0 1 ${marginX} ${y.toFixed(2)} Tm (${pdfEscape(label)}) Tj ET`);
+          commands.push(`BT /${font} ${line.size} Tf 1 0 0 1 ${valueX.toFixed(2)} ${y.toFixed(2)} Tm (${pdfEscape(value)}) Tj ET`);
+        } else {
+          const textWidth = line.text.length * charWidth;
+          let x = marginX;
+          if (line.align === 'center') x = Math.max(marginX, (pageWidth - textWidth) / 2);
+          if (line.align === 'right') x = Math.max(marginX, pageWidth - marginX - textWidth);
+          commands.push(`BT /${font} ${line.size} Tf 1 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)} Tm (${pdfEscape(line.text)}) Tj ET`);
+        }
+        y -= line.size + line.gap;
+      }
+
+      const stream = commands.join('\n');
+      const objects = [
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth.toFixed(2)} ${pageHeight}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>`,
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>',
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>',
+        `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+      ];
+      let pdf = '%PDF-1.4\n';
+      const offsets = [0];
+      objects.forEach((object, index) => {
+        offsets.push(pdf.length);
+        pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+      });
+      const xrefOffset = pdf.length;
+      pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+      for (let index = 1; index < offsets.length; index += 1) {
+        pdf += `${String(offsets[index]).padStart(10, '0')} 00000 n \n`;
+      }
+      pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+
+      const blob = new Blob([pdf], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `Struk-${pdfSafe(detail.invoice_number || 'MINI-POS').replace(/[^A-Za-z0-9_-]/g, '-')}.pdf`;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
     };
     const closeReceipt = () => { if (receiptDialog.open) receiptDialog.close(); };
     $('#receipt-close').addEventListener('click', closeReceipt);
     $('#receipt-done').addEventListener('click', closeReceipt);
-    $('#receipt-print').addEventListener('click', () => window.print());
+    const receiptActions = receiptDialog?.querySelector('.receipt-actions');
+    let downloadButton = $('#receipt-download');
+    let printButton = $('#receipt-print');
+    if (!downloadButton && receiptActions) {
+      downloadButton = document.createElement('button');
+      downloadButton.id = 'receipt-download';
+      downloadButton.type = 'button';
+      downloadButton.className = 'button button-secondary';
+      downloadButton.textContent = '↓ Unduh PDF';
+      receiptActions.prepend(downloadButton);
+    }
+    if (!printButton && receiptActions) {
+      printButton = document.createElement('button');
+      printButton.id = 'receipt-print';
+      printButton.type = 'button';
+      printButton.className = 'button button-primary';
+      printButton.textContent = 'Cetak Struk';
+      receiptActions.append(printButton);
+    }
+    if (downloadButton && printButton && printButton.previousElementSibling !== downloadButton) printButton.parentElement.insertBefore(downloadButton, printButton);
+    downloadButton?.addEventListener('click', () => downloadReceiptPdf(state.lastReceipt));
+    printButton?.addEventListener('click', () => window.print());
 
     form.addEventListener('submit',async event=>{
       event.preventDefault(); if(state.busy)return;

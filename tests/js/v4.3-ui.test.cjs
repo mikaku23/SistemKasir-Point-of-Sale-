@@ -1,0 +1,28 @@
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '../..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const app = read('web/assets/js/app.js');
+const css = read('web/assets/css/style.css');
+const router = read('lib/api/router.sh');
+const login = read('web/login.html');
+const txHtml = read('web/pages/transactions.html');
+const txJs = read('web/assets/js/modules/transactions.js');
+const pages = ['web/dashboard.html','web/pages/products.html','web/pages/inventory.html','web/pages/transactions.html','web/pages/history.html','web/pages/reports.html'].map(read);
+function assert(ok, message) { if (!ok) throw new Error(`FAIL: ${message}`); console.log(`PASS: ${message}`); }
+assert(app.includes('MINI POS 4.4') && app.includes('NAV_ITEMS'), 'Shared help center and canonical navigation are v4.4');
+assert(app.includes("link.setAttribute('aria-current', 'page')"), 'Active sidebar item is normalized by route');
+assert(app.includes("apiRequest('system.health'"), 'Connection status tests the public DB health endpoint');
+assert(router.includes('system.health') && router.includes('db_ping'), 'API exposes a minimal MariaDB health check');
+assert(login.includes('login-system-status') && login.includes('login-utility-actions'), 'Login includes status, theme, and help actions');
+assert(pages.every(page => page.includes('v=4.4.0')), 'All authenticated pages use the v4.4 cache token');
+assert(css.includes(':root[data-theme="dark"] body.inventory-page .inventory-metrics > .inventory-metric'), 'Inventory cards have a strong dark-theme override');
+assert(css.includes(':root[data-theme="dark"] body.transactions-page .settings-grid > .setting-card'), 'Transaction setting cards have a strong dark-theme override');
+assert(css.includes('#sale-receipt-dialog .receipt-paper,') && css.includes('"Courier New", "Liberation Mono", monospace !important'), 'Receipt preview uses a dedicated thermal monospace font');
+assert(css.includes('@page { size: 80mm auto; margin: 0; }'), 'Print layout targets an 80 mm thermal roll');
+assert(txHtml.includes('id="receipt-download"') && txHtml.includes('id="receipt-print"'), 'Receipt modal exposes PDF and print buttons');
+assert(txJs.includes('/BaseFont /Courier >>') && txJs.includes('/BaseFont /Courier-Bold >>'), 'PDF embeds built-in Courier typefaces');
+assert(!txJs.includes('pdf += `xref\\n0 ${objects.length + 1}\\n0000000000 65535 f \\n`;\n      pdf += `xref'), 'PDF cross-reference header is not duplicated');
+assert(txJs.includes('Total Item') && txJs.includes('Total Disc.') && txJs.includes('Total Belanja') && txJs.includes('Kembalian'), 'Receipt contains clear cashier totals');
+assert(!txJs.includes('batch_allocations') || !txJs.includes('unit_cost'), 'Customer receipt does not render internal batch HPP');
+console.log('PASS: MINI POS v4.4 UI regression checks complete.');

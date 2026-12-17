@@ -1,7 +1,5 @@
-# MINI POS v3.0 — Ubuntu Final Package
+# MINI POS v4.4.0 Ubuntu Final
 
-Source basis: `v3/MINI_POS_v3.0` from the user-provided `apk kasir build.zip`.
+Paket ini memperbaiki kartu ringkasan stok yang masih putih pada mode gelap. Warna kartu di halaman Pengelolaan Stok kini dikendalikan satu stylesheet dengan selector stabil dan kontras teks yang eksplisit. Cache-buster halaman dinaikkan ke 4.4.0 agar browser tidak memakai CSS lama.
 
-This package preserves the complete v3.0 project source and its test suite. It adds Ubuntu-safe source replacement and database upgrade helpers. Private database credentials are intentionally not included.
-
-See `docs/UBUNTU_UPGRADE_FROM_BASE_TO_V3.md` for the installation sequence.
+Lihat `CHANGELOG_V4.4.0.md` dan `docs/UBUNTU_INSTALL_V4.4.md`. Tidak ada perubahan database; tetap gunakan skema v3.0 yang sudah terpasang.
