@@ -24,5 +24,14 @@
     return `${sign}Rp${grouped}${decimal}`;
   };
 
-  window.MINIPOS_FORMAT = Object.freeze({ idr });
+  // Missing identifier/code values are represented consistently as 0.
+  // This is presentation-only; it never changes database values or calculations.
+  const codeValue = value => {
+    if (value === null || value === undefined) return '0';
+    const text = String(value).trim();
+    return (!text || text === '-' || text === '—' || text.toLowerCase() === 'null') ? '0' : text;
+  };
+  const codeLabel = (code, label) => `${codeValue(code)} — ${codeValue(label)}`;
+
+  window.MINIPOS_FORMAT = Object.freeze({ idr, codeValue, codeLabel });
 })();

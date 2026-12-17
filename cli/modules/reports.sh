@@ -19,8 +19,23 @@ cli_reports__integer() {
     printf '%s' "$value"
 }
 
+# Consistent, terminal-friendly field renderer for supplier report sections.
+# Long supplier names and invoice identifiers wrap below their own labels.
+cli_reports__detail_field() {
+    local label="${1-}" value="${2-}" width="${3:-42}" first=1 line
+    [[ -n "$value" && "$value" != null ]] || value='—'
+    while IFS= read -r line; do
+        if (( first )); then
+            printf '      %-28s : %s\n' "$label" "$line"
+            first=0
+        else
+            printf '      %-28s   %s\n' '' "$line"
+        fi
+    done < <(printf '%s\n' "$value" | fold -s -w "$width")
+}
+
 cli_reports__details() {
-    local report="$CLI_REPORT_JSON"
+    local report="$CLI_REPORT_JSON" supplier_display
     printf '\n============================================================\n'
     printf '                 DETAIL LAPORAN MINI POS\n'
     printf '============================================================\n'
@@ -36,8 +51,9 @@ cli_reports__details() {
     if [[ "$(jq '.batch_profitability|length' <<< "$report")" == 0 ]]; then
         printf 'Belum ada batch yang relevan pada periode ini.\n'
     else
-        while IFS=$'\t' read -r batch code name received expires qty_in unit_cost initial sold original discount sales cogs profit out_qty out_cost expired_qty expired_cost adjust_qty adjust_cost remaining remaining_value; do
-            printf '\nBATCH #%s | %s (%s)\n' "$batch" "$name" "$code"
+        while IFS=$'\t' read -r batch batch_code code name supplier_code supplier_name received expires qty_in unit_cost initial sold original discount sales cogs profit out_qty out_cost expired_qty expired_cost adjust_qty adjust_cost remaining remaining_value; do
+            printf '\n%s | %s (%s)\n' "$(mini_pos_code_value "$batch_code")" "$(mini_pos_code_value "$name")" "$(mini_pos_code_value "$code")"
+            printf '  Supplier asal          : %s\n' "$(mini_pos_code_pair "$supplier_code" "$supplier_name")"
             printf '  Diterima / kedaluwarsa : %s / %s\n' "$received" "$expires"
             printf '  Modal awal batch       : %s unit x %s = %s\n' "$qty_in" "$(mini_pos_format_idr "$unit_cost")" "$(mini_pos_format_idr "$initial")"
             printf '  Terjual dari batch     : %s unit\n' "$sold"
@@ -49,10 +65,67 @@ cli_reports__details() {
             printf '  Keluar non-penjualan   : OUT %s unit (%s); expired %s unit (%s); koreksi turun %s unit (%s)\n' \
               "$out_qty" "$(mini_pos_format_idr "$out_cost")" "$expired_qty" "$(mini_pos_format_idr "$expired_cost")" "$adjust_qty" "$(mini_pos_format_idr "$adjust_cost")"
             printf '  Stok tersisa saat ini  : %s unit; nilai modal %s\n' "$remaining" "$(mini_pos_format_idr "$remaining_value")"
-        done < <(jq -r '.batch_profitability[] | [(.batch_id|tostring),.product_code,.product_name,.received_at,(.expires_on // "Tanpa expired"),(.quantity_received|tostring),(.unit_cost|tostring),(.initial_batch_value|tostring),(.sold_quantity|tostring),(.sales_original|tostring),(.promo_discount|tostring),(.sales_revenue|tostring),(.sales_cogs|tostring),(.gross_profit|tostring),(.manual_out_quantity|tostring),(.manual_out_cost|tostring),(.expired_quantity|tostring),(.expired_cost|tostring),(.adjustment_down_quantity|tostring),(.adjustment_down_cost|tostring),(.remaining_quantity|tostring),(.remaining_value|tostring)] | @tsv' <<< "$report")
+        done < <(jq -r '.batch_profitability[] | [(.batch_id|tostring),(.batch_code // "0"),(.product_code // "0"),(.product_name // "0"),(.supplier_code | if . == null or . == "" then "0" else . end),(if .supplier_name == null or .supplier_name == "" then "Supplier tidak tercatat (batch historis)" else .supplier_name end),.received_at,(.expires_on // "Tanpa expired"),(.quantity_received|tostring),(.unit_cost|tostring),(.initial_batch_value|tostring),(.sold_quantity|tostring),(.sales_original|tostring),(.promo_discount|tostring),(.sales_revenue|tostring),(.sales_cogs|tostring),(.gross_profit|tostring),(.manual_out_quantity|tostring),(.manual_out_cost|tostring),(.expired_quantity|tostring),(.expired_cost|tostring),(.adjustment_down_quantity|tostring),(.adjustment_down_cost|tostring),(.remaining_quantity|tostring),(.remaining_value|tostring)] | @tsv' <<< "$report")
     fi
 
-    printf '\nC. REKONSILIASI HASIL BATCH\n'
+    printf '\nC. RIWAYAT PENERIMAAN BARANG DARI SUPPLIER\n'
+    printf '%s\n' 'Nilai pembelian merupakan nilai perolehan persediaan, bukan beban laba-rugi saat barang masuk.'
+    printf '%s\n' 'Daftar ini hanya memuat batch yang memiliki supplier tercatat. Batch historis ditandai pada bagian B.'
+    local receipt_count receipt item_index=0 supplier_display receipt_value
+    receipt_count="$(jq '.supplier_receipts // [] | length' <<< "$report")"
+    if [[ "$receipt_count" == 0 ]]; then
+        printf '  Tidak ada penerimaan bersupplier pada periode ini.\n'
+    else
+        printf '  Total penerimaan tercatat: %s batch\n' "$receipt_count"
+        while IFS= read -r receipt; do
+            ((item_index+=1))
+            supplier_display="$(jq -r '(if .supplier_code == null or .supplier_code == "" then "0" else .supplier_code end) + " — " + (if .supplier_name == null or .supplier_name == "" then "Supplier tidak tercatat" else .supplier_name end)' <<< "$receipt")"
+            receipt_value="$(jq -r '.purchase_value // 0' <<< "$receipt")"
+            printf '\n  [%02d] PENERIMAAN STOK  |  %s\n' "$item_index" "$(mini_pos_code_value "$(jq -r '.batch_code // 0' <<< "$receipt")")"
+            printf '  ------------------------------------------------------------------\n'
+            cli_reports__detail_field 'Supplier' "$supplier_display"
+            cli_reports__detail_field 'Tanggal diterima' "$(jq -r '.received_at // "—"' <<< "$receipt")"
+            cli_reports__detail_field 'Barang' "$(mini_pos_code_value "$(jq -r '.product_name // 0' <<< "$receipt")")"
+            cli_reports__detail_field 'Kode barang' "$(mini_pos_code_value "$(jq -r '.product_code // 0' <<< "$receipt")")"
+            cli_reports__detail_field 'Jumlah diterima' "$(jq -r '.quantity_received // 0' <<< "$receipt") unit"
+            cli_reports__detail_field 'Harga beli per unit' "$(mini_pos_format_idr "$(jq -r '.unit_cost // 0' <<< "$receipt")")"
+            cli_reports__detail_field 'Nilai pembelian' "$(mini_pos_format_idr "$receipt_value")"
+            cli_reports__detail_field 'Kedaluwarsa' "$(jq -r '.expires_on // "Tanpa kedaluwarsa"' <<< "$receipt")"
+            cli_reports__detail_field 'Petugas penerima' "$(jq -r '.received_by // "—"' <<< "$receipt")"
+            printf '  ------------------------------------------------------------------\n'
+        done < <(jq -c '.supplier_receipts[]?' <<< "$report")
+    fi
+
+    printf '\nD. ASAL SUPPLIER PADA PENJUALAN (ALOKASI FEFO)\n'
+    printf '%s\n' 'Supplier ditelusuri dari batch yang benar-benar digunakan oleh setiap invoice.'
+    printf '%s\n' 'Satu invoice dapat memiliki beberapa alokasi jika barang berasal dari batch berbeda.'
+    local trace_count trace supplier_source
+    trace_count="$(jq '.supplier_sales_trace // [] | length' <<< "$report")"
+    if [[ "$trace_count" == 0 ]]; then
+        printf '  Belum ada alokasi penjualan dari batch pada periode ini.\n'
+    else
+        printf '  Total alokasi batch pada transaksi: %s\n' "$trace_count"
+        item_index=0
+        while IFS= read -r trace; do
+            ((item_index+=1))
+            supplier_source="$(jq -r '(if .supplier_code == null or .supplier_code == "" then "0" else .supplier_code end) + " — " + (if .supplier_name == null or .supplier_name == "" then "Supplier tidak tercatat (batch historis)" else .supplier_name end)' <<< "$trace")"
+            printf '\n  [%02d] ALOKASI PENJUALAN  |  INVOICE %s\n' "$item_index" "$(mini_pos_code_value "$(jq -r '.invoice_number // 0' <<< "$trace")")"
+            printf '  ------------------------------------------------------------------\n'
+            cli_reports__detail_field 'Waktu transaksi' "$(jq -r '.sold_at // "—"' <<< "$trace")"
+            cli_reports__detail_field 'Supplier asal' "$supplier_source"
+            cli_reports__detail_field 'Batch persediaan' "$(mini_pos_code_value "$(jq -r '.batch_code // 0' <<< "$trace")")"
+            cli_reports__detail_field 'Barang' "$(mini_pos_code_value "$(jq -r '.product_name // 0' <<< "$trace")")"
+            cli_reports__detail_field 'Kode barang' "$(mini_pos_code_value "$(jq -r '.product_code // 0' <<< "$trace")")"
+            cli_reports__detail_field 'Jumlah terjual dari batch' "$(jq -r '.quantity // 0' <<< "$trace") unit"
+            cli_reports__detail_field 'Harga jual bersih per unit' "$(mini_pos_format_idr "$(jq -r '.sales_unit_price // 0' <<< "$trace")")"
+            cli_reports__detail_field 'Penjualan teralokasi' "$(mini_pos_format_idr "$(jq -r '.allocated_revenue // 0' <<< "$trace")")"
+            cli_reports__detail_field 'HPP alokasi' "$(mini_pos_format_idr "$(jq -r '.allocated_cogs // 0' <<< "$trace")")"
+            cli_reports__detail_field 'Laba kotor alokasi' "$(mini_pos_format_idr "$(jq -r '.allocated_gross_profit // 0' <<< "$trace")")"
+            printf '  ------------------------------------------------------------------\n'
+        done < <(jq -c '.supplier_sales_trace[]?' <<< "$report")
+    fi
+
+    printf '\nE. REKONSILIASI HASIL BATCH\n' 
     printf 'Penjualan bersih dari batch : %s\n' "$(mini_pos_format_idr "$(jq -r '.batch_sales_revenue_total // 0' <<< "$report")")"
     printf 'HPP aktual batch terjual    : %s\n' "$(mini_pos_format_idr "$(jq -r '.batch_sales_cogs_total // 0' <<< "$report")")"
     printf 'Keuntungan kotor batch      : %s\n' "$(mini_pos_format_idr "$(jq -r '.batch_gross_profit_total // 0' <<< "$report")")"
@@ -62,7 +135,7 @@ cli_reports__details() {
         printf 'Status                      : BELUM LENGKAP / BELUM COCOK. Periksa alokasi FEFO atau transaksi lama.\n'
     fi
 
-    printf '\nD. PRODUK TERLARIS\n'
+    printf '\nF. PRODUK TERLARIS\n'
     while IFS=$'\t' read -r name qty revenue cogs profit; do
         if [[ "$cogs" == null || "$profit" == null ]]; then
             printf '  %-24s %s unit | Penjualan %s | HPP belum lengkap\n' "$name" "$qty" "$(mini_pos_format_idr "$revenue")"
@@ -71,13 +144,13 @@ cli_reports__details() {
         fi
     done < <(jq -r '.top_products[]? | [(.product_name|tostring),(.quantity|tostring),(.revenue|tostring),(.cogs|tostring),(.gross_profit|tostring)] | @tsv' <<< "$report")
 
-    printf '\nE. RINCIAN PPN PER TARIF (BUKAN PENDAPATAN TOKO)\n'
+    printf '\nG. RINCIAN PPN PER TARIF (BUKAN PENDAPATAN TOKO)\n'
     while IFS=$'\t' read -r rate tx_count basis tax payment; do
         printf '  PPN %-6s | %s transaksi | Dasar %s | PPN %s | Tagihan %s\n' \
           "$rate%" "$tx_count" "$(mini_pos_format_idr "$basis")" "$(mini_pos_format_idr "$tax")" "$(mini_pos_format_idr "$payment")"
     done < <(jq -r '.tax_breakdown[]? | [(.tax_percent|tostring),(.transaction_count|tostring),(.tax_base|tostring),(.tax_amount|tostring),(.payment_total|tostring)] | @tsv' <<< "$report")
 
-    printf '\nF. RINCIAN PROMO\n'
+    printf '\nH. RINCIAN PROMO\n'
     while IFS=$'\t' read -r name percent qty original discount final; do
         printf '  %-22s diskon %s%% | %s unit | Asli %s | Potongan %s | Bersih %s\n' \
           "$name" "$percent" "$qty" "$(mini_pos_format_idr "$original")" "$(mini_pos_format_idr "$discount")" "$(mini_pos_format_idr "$final")"

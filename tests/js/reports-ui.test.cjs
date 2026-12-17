@@ -15,6 +15,10 @@ for (const key of ['capital_batch_received_lifetime','capital_batch_received_per
   assert(html.includes(`data-report="${key}"`), `Summary includes ${key}`);
 }
 assert(html.includes('id="reports-batches-body"') && html.includes('id="reports-tax-body"') && html.includes('id="reports-promos-body"'), 'Detail view includes batch, tax, and promo breakdowns');
+assert(html.includes('id="reports-supplier-receipts-body"') && html.includes('id="reports-supplier-sales-body"'), 'Detail view includes supplier purchase receipts and supplier provenance for sales');
+assert(html.includes('penambahan nilai persediaan') || html.includes('bukan beban HPP'), 'Supplier report explains purchases as inventory value, not immediate expense');
+assert(js.includes('function renderSupplierDetails(data)') && js.includes('renderSupplierDetails(data);'), 'Report UI renders supplier purchase and sales trace details');
+assert(js.includes('Supplier tidak tercatat (batch historis)'), 'Legacy batches without recorded supplier are labelled honestly');
 assert(js.includes('details.hidden = !open') && js.includes("toggle.setAttribute('aria-expanded', String(open))"), 'Detail button correctly opens and closes full report');
 assert(js.includes('data.costing_complete === true && data.batch_reconciliation_complete === true'), 'Conclusion is blocked when batch costing is incomplete');
 assert(js.includes('Number(batch.manual_out_quantity || 0) + Number(batch.expired_quantity || 0)'), 'Batch quantities are added numerically, not concatenated as strings');

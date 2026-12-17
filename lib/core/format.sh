@@ -3,6 +3,25 @@
 [[ "${_MINI_POS_FORMAT_LOADED:-0}" == "1" ]] && return 0
 _MINI_POS_FORMAT_LOADED=1
 
+# Display policy for optional identifiers in CLI output. A missing code/ID/name
+# paired with a code is shown as 0, never as a dangling dash.
+mini_pos_code_value() {
+    local value="${1-}" lower
+    value="${value//$'\r'/}"
+    value="${value#"${value%%[![:space:]]*}"}"
+    value="${value%"${value##*[![:space:]]}"}"
+    lower="${value,,}"
+    if [[ -z "$value" || "$lower" == "null" || "$value" == "-" || "$value" == "—" ]]; then
+        printf '0'
+    else
+        printf '%s' "$value"
+    fi
+}
+
+mini_pos_code_pair() {
+    printf '%s — %s' "$(mini_pos_code_value "${1-}")" "$(mini_pos_code_value "${2-}")"
+}
+
 # Format an integer or decimal Rupiah value using Indonesian separators.
 # Examples: 20000 -> Rp20.000; 1250000 -> Rp1.250.000; 25421.5 -> Rp25.421,50.
 mini_pos_format_idr() {

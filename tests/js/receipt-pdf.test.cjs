@@ -29,9 +29,15 @@ function assert(condition, message) {
   };
   const fakeWindow = { setTimeout() {} };
   const rupiah = value => `Rp ${Number(value || 0).toLocaleString('id-ID')}`;
-  const factory = new Function('rupiah', 'document', 'window', 'URL', 'Blob',
+  const codeValue = value => {
+    if (value === null || value === undefined) return '0';
+    const text = String(value).trim();
+    return (!text || text === '-' || text === '—' || text.toLowerCase() === 'null') ? '0' : text;
+  };
+  const codeLabel = (code, label) => `${codeValue(code)} — ${codeValue(label)}`;
+  const factory = new Function('rupiah', 'document', 'window', 'URL', 'Blob', 'codeValue', 'codeLabel',
     `${helperSource}\nreturn downloadReceiptPdf;`);
-  const downloadReceiptPdf = factory(rupiah, fakeDocument, fakeWindow, fakeURL, Blob);
+  const downloadReceiptPdf = factory(rupiah, fakeDocument, fakeWindow, fakeURL, Blob, codeValue, codeLabel);
 
   downloadReceiptPdf({
     invoice_number: 'INV-20261217-001',

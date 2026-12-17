@@ -21,11 +21,31 @@ CREATE TABLE IF NOT EXISTS users (
     UNIQUE KEY uq_users_username (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 2. Product master data. Stock starts at zero and is changed through Inventory
+
+-- 2. Supplier master data. Suppliers are soft-deleted to preserve receipt history.
+CREATE TABLE IF NOT EXISTS suppliers (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    supplier_code VARCHAR(40) NOT NULL COMMENT 'Generated: SUP-YY-ID (minimum 3 digits)',
+    name VARCHAR(120) NOT NULL,
+    contact_person VARCHAR(100) NULL,
+    phone VARCHAR(40) NULL,
+    email VARCHAR(120) NULL,
+    address VARCHAR(255) NULL,
+    notes VARCHAR(255) NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_suppliers_code (supplier_code),
+    KEY idx_suppliers_name (name),
+    KEY idx_suppliers_active (is_active, name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 3. Product master data. Stock starts at zero and is changed through Inventory
 -- or successful Sales operations, not through the Products edit form.
 CREATE TABLE IF NOT EXISTS products (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    product_code VARCHAR(40) NOT NULL,
+    product_code VARCHAR(40) NOT NULL COMMENT 'Generated: BRG-YY-ID (minimum 3 digits)',
     name VARCHAR(120) NOT NULL,
     price BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Whole IDR amount',
     stock INT UNSIGNED NOT NULL DEFAULT 0,
@@ -44,7 +64,8 @@ CREATE TABLE IF NOT EXISTS products (
 -- atomic sale operation. Transactions are historical records and are not deleted.
 CREATE TABLE IF NOT EXISTS transactions (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    invoice_number VARCHAR(40) NOT NULL,
+    invoice_number VARCHAR(40) NOT NULL COMMENT 'Generated: INV-YYMMDD-TXNID-RRR',
+    checkout_token CHAR(36) NOT NULL COMMENT 'Unique server-generated checkout verification token',
     user_id BIGINT UNSIGNED NOT NULL,
     total BIGINT UNSIGNED NOT NULL,
     paid BIGINT UNSIGNED NOT NULL,
@@ -52,6 +73,7 @@ CREATE TABLE IF NOT EXISTS transactions (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uq_transactions_invoice_number (invoice_number),
+    UNIQUE KEY uq_transactions_checkout_token (checkout_token),
     KEY idx_transactions_created_at (created_at),
     KEY idx_transactions_user_created (user_id, created_at),
     CONSTRAINT fk_transactions_user
@@ -201,8 +223,10 @@ CREATE TABLE IF NOT EXISTS product_promotions (
 -- allocates physical stock; cost snapshots always come from the consumed batch.
 CREATE TABLE IF NOT EXISTS inventory_batches (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    batch_code VARCHAR(80) NOT NULL COMMENT 'Generated: BATCH-ID-PRODUCT-SUPPLIER-YYMMDD',
     product_id BIGINT UNSIGNED NOT NULL,
     received_by BIGINT UNSIGNED NOT NULL,
+    supplier_id BIGINT UNSIGNED NULL COMMENT 'NULL only for opening valuation or non-purchase stock adjustment',
     quantity_received INT UNSIGNED NOT NULL,
     quantity_remaining INT UNSIGNED NOT NULL,
     unit_cost DECIMAL(26,6) UNSIGNED NOT NULL,
@@ -210,8 +234,12 @@ CREATE TABLE IF NOT EXISTS inventory_batches (
     received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     notes VARCHAR(255) NULL,
     PRIMARY KEY (id),
+    UNIQUE KEY uq_inventory_batches_batch_code (batch_code),
     KEY idx_inventory_batches_fefo (product_id, expires_on, received_at, id),
     KEY idx_inventory_batches_expiry (expires_on, quantity_remaining),
+    KEY idx_inventory_batches_supplier (supplier_id, received_at),
+    CONSTRAINT fk_inventory_batches_supplier FOREIGN KEY (supplier_id) REFERENCES suppliers (id)
+      ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT fk_inventory_batches_product FOREIGN KEY (product_id) REFERENCES products (id)
       ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT fk_inventory_batches_user FOREIGN KEY (received_by) REFERENCES users (id)

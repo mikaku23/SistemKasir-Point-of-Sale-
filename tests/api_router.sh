@@ -19,6 +19,8 @@ db_ping() { HEALTH_CALLS=$((HEALTH_CALLS+1)); return 0; }
 api_require_session() { SESSION_CALLS=$((SESSION_CALLS+1)); (( SESSION_REQUIRED_RC == 0 )) || { api_set_error 401 'No session'; return 1; }; }
 api_require_csrf() { CSRF_CALLS=$((CSRF_CALLS+1)); (( CSRF_REQUIRED_RC == 0 )) || { api_set_error 403 'No CSRF'; return 1; }; }
 api_route_products_list() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'ok' 'null'; }
+api_route_suppliers_list() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'ok' '[]'; }
+api_route_suppliers_create() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'ok' 'null'; }
 api_route_inventory_list() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'ok' 'null'; }
 api_route_inventory_history() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'ok' 'null'; }
 api_route_inventory_add() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'ok' 'null'; }
@@ -103,5 +105,26 @@ REQUEST_METHOD=GET QUERY_STRING='action=no%2eroute'
 api_main
 [[ "$EMITTED_STATUS" == 404 ]] || fail 'Unknown route after one-time URL decoding must return 404'
 pass 'Router URL-decodes action once and rejects unknown actions'
+
+before_session="$SESSION_CALLS"; before_routes="$ROUTE_CALLS"
+REQUEST_METHOD=GET QUERY_STRING='action=suppliers.list&status=active' CONTENT_LENGTH=0
+SESSION_REQUIRED_RC=0
+api_main
+[[ "$EMITTED_STATUS" == 200 && "$SESSION_CALLS" == $((before_session+1)) && "$ROUTE_CALLS" == $((before_routes+1)) ]] || fail 'Supplier list must require a session before dispatch'
+pass 'Supplier list is session-protected'
+
+before_session="$SESSION_CALLS"; before_csrf="$CSRF_CALLS"; before_routes="$ROUTE_CALLS"
+REQUEST_METHOD=POST QUERY_STRING='action=suppliers.create' CONTENT_TYPE=application/json CONTENT_LENGTH=0
+SESSION_REQUIRED_RC=0; CSRF_REQUIRED_RC=0
+api_main
+[[ "$EMITTED_STATUS" == 200 && "$SESSION_CALLS" == $((before_session+1)) && "$CSRF_CALLS" == $((before_csrf+1)) && "$ROUTE_CALLS" == $((before_routes+1)) ]] || fail 'Supplier create must require session and CSRF before dispatch'
+pass 'Supplier create requires session and CSRF'
+
+before_routes="$ROUTE_CALLS"
+REQUEST_METHOD=POST QUERY_STRING='action=suppliers.create' CONTENT_TYPE=application/json CONTENT_LENGTH=0
+SESSION_REQUIRED_RC=0; CSRF_REQUIRED_RC=1
+api_main
+[[ "$EMITTED_STATUS" == 403 && "$ROUTE_CALLS" == "$before_routes" ]] || fail 'Invalid CSRF must block supplier mutations'
+pass 'Invalid CSRF blocks supplier mutation'
 
 printf 'PASS: seluruh pengujian API router selesai.\n'

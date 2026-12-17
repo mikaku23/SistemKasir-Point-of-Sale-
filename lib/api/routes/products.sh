@@ -82,13 +82,12 @@ api_route_products_find() {
 
 api_route_products_create() {
     product_api__method POST || return 0
-    local code name price min_stock result rc
-    code="$(product_api__body_text product_code)" || { api_set_error 422 'product_code wajib berupa string.'; return 0; }
+    local name price min_stock result rc
     name="$(product_api__body_text name)" || { api_set_error 422 'name wajib berupa string.'; return 0; }
     price="$(product_api__body_uint price 1)" || { api_set_error 422 'price wajib berupa integer Rupiah lebih besar dari nol.'; return 0; }
     min_stock="$(product_api__body_uint min_stock 0 4294967295)" || { api_set_error 422 'min_stock wajib berupa integer 0 sampai 4294967295.'; return 0; }
-    if result="$(product_create "$code" "$name" "$price" "$min_stock" 2>/dev/null)"; then
-        api_set_success 'Barang berhasil ditambahkan. Stok awal adalah 0.' "$result"
+    if result="$(product_create "$name" "$price" "$min_stock" 2>/dev/null)"; then
+        api_set_success 'Barang berhasil ditambahkan. Kode BRG dibuat otomatis; stok awal adalah 0.' "$result"
     else
         rc=$?; product_api__error_from_rc "$rc" 'menambahkan barang'
     fi
@@ -96,14 +95,13 @@ api_route_products_create() {
 
 api_route_products_update() {
     product_api__method POST || return 0
-    local id code name price min_stock result rc
+    local id name price min_stock result rc
     id="$(product_api__body_uint id 1)" || { api_set_error 422 'id wajib berupa integer positif.'; return 0; }
-    code="$(product_api__body_text product_code)" || { api_set_error 422 'product_code wajib berupa string.'; return 0; }
     name="$(product_api__body_text name)" || { api_set_error 422 'name wajib berupa string.'; return 0; }
     price="$(product_api__body_uint price 1)" || { api_set_error 422 'price wajib berupa integer Rupiah lebih besar dari nol.'; return 0; }
     min_stock="$(product_api__body_uint min_stock 0 4294967295)" || { api_set_error 422 'min_stock wajib berupa integer 0 sampai 4294967295.'; return 0; }
-    if result="$(product_update "$id" "$code" "$name" "$price" "$min_stock" 2>/dev/null)"; then
-        api_set_success 'Data barang berhasil diperbarui. Stok tidak diubah.' "$result"
+    if result="$(product_update "$id" "$name" "$price" "$min_stock" 2>/dev/null)"; then
+        api_set_success 'Data barang berhasil diperbarui. Kode barang tetap; stok tidak diubah.' "$result"
     else
         rc=$?; product_api__error_from_rc "$rc" 'memperbarui barang'
     fi

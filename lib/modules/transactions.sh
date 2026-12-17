@@ -13,6 +13,21 @@ transaction__percent() {
     printf '%s' "$v"
 }
 transaction__valid_days() { local v; v="$(transaction__uint "${1-}" 3650)" || return 1; (( v>=1 )) || return 1; printf '%s' "$v"; }
+transaction__make_checkout_token() {
+    local token hex
+    if [[ -r /proc/sys/kernel/random/uuid ]]; then
+        IFS= read -r token < /proc/sys/kernel/random/uuid || token=''
+    elif command -v uuidgen >/dev/null 2>&1; then
+        token="$(uuidgen)"
+    elif command -v openssl >/dev/null 2>&1; then
+        hex="$(openssl rand -hex 16)" || return 1
+        token="${hex:0:8}-${hex:8:4}-${hex:12:4}-${hex:16:4}-${hex:20:12}"
+    else
+        token="$(printf '%08x-%04x-%04x-%04x-%04x%08x' "$RANDOM" "$RANDOM" "$RANDOM" "$RANDOM" "$RANDOM" "$RANDOM")"
+    fi
+    [[ "$token" =~ ^[0-9A-Fa-f-]{36}$ ]] || return 1
+    printf '%s' "$token"
+}
 
 # Versioned tax setting. Delete means deactivate; historical transaction snapshots remain.
 tax_get_current() {
@@ -141,7 +156,7 @@ transaction_calculate_total() {
 
 transaction_create() {
     (( $# >= 3 )) || { transaction__error 'transaction_create <admin_id> <dibayar> <product_id:jumlah> [...]'; return 1; }
-    local actor paid cart_sql quote total ready invoice escaped_invoice sql result
+    local actor paid cart_sql quote total ready checkout_token escaped_checkout_token sql result
     actor="$(transaction__uint "$1" 18446744073709551615)" || return 1; [[ "$actor" != 0 ]] || return 1
     paid="$(transaction__uint "$2" "$TRANSACTION_MAX_SAFE_MONEY")" || { transaction__error 'Pembayaran harus Rupiah bulat.'; return 1; }
     shift 2; transaction__normalize_cart "$@" || return 1
@@ -152,7 +167,7 @@ transaction_create() {
     [[ "$ready" == true || "$ready" == 1 ]] || { transaction__error 'Keranjang belum siap: periksa barang, stok batch aktif, expired dan modal batch.'; return 3; }
     total="$(transaction__uint "$total" "$TRANSACTION_MAX_SAFE_MONEY")" || return 3
     (( paid >= total )) || { transaction__error "Pembayaran kurang. Total yang harus dibayar Rp${total}."; return 3; }
-    invoice="INV-$(date +%Y%m%d-%H%M%S)-$$-${RANDOM}"; escaped_invoice="$(db_escape "$invoice")"
+    checkout_token="$(transaction__make_checkout_token)" || { transaction__error 'gagal membuat token checkout yang aman.'; return 2; }; escaped_checkout_token="$(db_escape "$checkout_token")"
     sql="/* transaction_create_fefo_ppn_promo */
 CREATE TEMPORARY TABLE _mp_cart ENGINE=InnoDB AS ${cart_sql};
 -- Lock each master product row before reading its batch allocations.
@@ -182,9 +197,13 @@ UPDATE inventory_batches b JOIN _mp_fifo f ON f.batch_id=b.id SET b.quantity_rem
 UPDATE products p JOIN _mp_cart c ON c.product_id=p.id SET p.stock=p.stock-c.quantity WHERE @mp_ready=1;
 UPDATE products p SET p.average_cost=CASE WHEN p.stock=0 THEN NULL ELSE (SELECT ROUND(SUM(b.quantity_remaining*b.unit_cost)/NULLIF(SUM(b.quantity_remaining),0),6) FROM inventory_batches b WHERE b.product_id=p.id AND b.quantity_remaining>0 AND (b.expires_on IS NULL OR b.expires_on>=CURDATE())) END
 WHERE @mp_ready=1 AND p.id IN (SELECT product_id FROM _mp_cart);
-INSERT INTO transactions(invoice_number,user_id,subtotal,discount_total,tax_setting_id,tax_percent_snapshot,tax_amount,total,paid,change_amount)
-SELECT '${escaped_invoice}',${actor},@mp_subtotal,@mp_discount,@mp_tax_id,@mp_tax_percent,@mp_tax,@mp_total,${paid},${paid}-@mp_total WHERE @mp_ready=1;
-SET @mp_transaction_id=LAST_INSERT_ID();
+INSERT INTO transactions(invoice_number,checkout_token,user_id,subtotal,discount_total,tax_setting_id,tax_percent_snapshot,tax_amount,total,paid,change_amount)
+SELECT CONCAT('TMP-INV-',REPLACE(UUID(),'-','')),'${escaped_checkout_token}',${actor},@mp_subtotal,@mp_discount,@mp_tax_id,@mp_tax_percent,@mp_tax,@mp_total,${paid},${paid}-@mp_total WHERE @mp_ready=1;
+SET @mp_transaction_id=IF(@mp_ready=1,LAST_INSERT_ID(),NULL);
+UPDATE transactions SET invoice_number=CONCAT('INV-',DATE_FORMAT(created_at,'%y%m%d'),'-',
+ CASE WHEN CHAR_LENGTH(CAST(id AS CHAR))<4 THEN LPAD(CAST(id AS CHAR),4,'0') ELSE CAST(id AS CHAR) END,'-',LPAD(FLOOR(RAND()*1000),3,'0'))
+WHERE id=@mp_transaction_id AND @mp_ready=1;
+SET @mp_invoice=(SELECT invoice_number FROM transactions WHERE id=@mp_transaction_id LIMIT 1);
 INSERT INTO transaction_details(transaction_id,product_id,product_code_snapshot,product_name_snapshot,unit_price,original_unit_price,promo_id,promo_percent_snapshot,discount_subtotal,unit_cost_snapshot,quantity,subtotal,cost_subtotal)
 SELECT @mp_transaction_id,p.id,p.product_code,p.name,
  p.price-ROUND(p.price*COALESCE(pr.discount_percent,0)/100,0),p.price,pr.id,COALESCE(pr.discount_percent,0),
@@ -198,7 +217,7 @@ LEFT JOIN (SELECT product_id,SUM(ROUND(unit_cost*allocated,0)) cost_total FROM _
 WHERE @mp_ready=1 AND p.is_active=1;
 INSERT INTO stock_movements(product_id,user_id,transaction_id,movement_type,quantity,unit_cost_snapshot,cost_total,stock_before,stock_after,notes)
 SELECT p.id,${actor},@mp_transaction_id,'SALE',c.quantity,
- ROUND(COALESCE(costs.cost_total,0)/c.quantity,6),COALESCE(costs.cost_total,0),p.stock+c.quantity,p.stock,CONCAT('Penjualan ${escaped_invoice}')
+ ROUND(COALESCE(costs.cost_total,0)/c.quantity,6),COALESCE(costs.cost_total,0),p.stock+c.quantity,p.stock,CONCAT('Penjualan ',@mp_invoice)
 FROM products p JOIN _mp_cart c ON c.product_id=p.id
 LEFT JOIN (SELECT product_id,SUM(ROUND(unit_cost*allocated,0)) cost_total FROM _mp_fifo GROUP BY product_id) costs ON costs.product_id=p.id
 WHERE @mp_ready=1;
@@ -208,7 +227,7 @@ FROM stock_movements sm JOIN _mp_fifo f ON f.product_id=sm.product_id
 WHERE sm.transaction_id=@mp_transaction_id AND sm.movement_type='SALE' AND f.allocated>0;
 DROP TEMPORARY TABLE _mp_fifo;
 DROP TEMPORARY TABLE _mp_cart;
-SELECT JSON_OBJECT('ok',IF(@mp_ready=1,TRUE,FALSE),'id',IF(@mp_ready=1,@mp_transaction_id,NULL),'invoice_number',IF(@mp_ready=1,'${escaped_invoice}',NULL),
+SELECT JSON_OBJECT('ok',IF(@mp_ready=1,TRUE,FALSE),'id',IF(@mp_ready=1,@mp_transaction_id,NULL),'invoice_number',IF(@mp_ready=1,@mp_invoice,NULL),
  'subtotal',@mp_subtotal,'discount_total',@mp_discount,'tax_percent',@mp_tax_percent,'tax_amount',@mp_tax,'total',@mp_total,'paid',${paid},'change_amount',${paid}-@mp_total,
  'cost_total',@mp_cogs,'batch_balance_ok',IF(@mp_balance_ok=@mp_item_count,TRUE,FALSE),'created_at',NOW()) AS result;"
     # The MySQL client can occasionally return a misleading/non-JSON status
@@ -223,8 +242,8 @@ SELECT JSON_OBJECT('ok',IF(@mp_ready=1,TRUE,FALSE),'id',IF(@mp_ready=1,@mp_trans
       'tax_amount',t.tax_amount,'total',t.total,'paid',t.paid,'change_amount',t.change_amount,
       'cost_total',(SELECT CASE WHEN COUNT(*)>0 AND COUNT(*)=COUNT(d.cost_subtotal) THEN SUM(d.cost_subtotal) ELSE NULL END FROM transaction_details d WHERE d.transaction_id=t.id),
       'created_at',t.created_at
-    ) FROM transactions t WHERE t.invoice_number='${escaped_invoice}' LIMIT 1;")" || {
-        transaction__error "status checkout belum dapat diverifikasi untuk invoice ${invoice}. Jangan ulangi pembayaran sebelum memeriksa Riwayat Transaksi."; return 4;
+    ) FROM transactions t WHERE t.checkout_token='${escaped_checkout_token}' LIMIT 1;")" || {
+        transaction__error "status checkout belum dapat diverifikasi untuk token ${checkout_token}. Jangan ulangi pembayaran sebelum memeriksa Riwayat Transaksi."; return 4;
     }
     if [[ -z "$verified" ]] || ! jq -e 'type=="object" and (.id != null) and (.invoice_number != null)' >/dev/null 2>&1 <<< "$verified"; then
         if (( transaction_db_rc != 0 )); then
@@ -249,7 +268,7 @@ transaction_get_detail() {
       'created_at',t.created_at,'items',COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT('product_id',d.product_id,'product_code',d.product_code_snapshot,'name',d.product_name_snapshot,
       'original_unit_price',d.original_unit_price,'unit_price',d.unit_price,'promo_id',d.promo_id,'promo_percent',CAST(d.promo_percent_snapshot AS CHAR),
       'discount_subtotal',d.discount_subtotal,'quantity',d.quantity,'subtotal',d.subtotal,'cost_subtotal',d.cost_subtotal,
-      'batch_allocations',COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT('batch_id',bd.batch_id,'quantity',bd.quantity,'unit_cost',CAST(bd.unit_cost_snapshot AS CHAR),'cost_total',bd.cost_total,'expires_on',ib.expires_on,'received_at',ib.received_at))
+      'batch_allocations',COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT('batch_id',bd.batch_id,'batch_code',ib.batch_code,'quantity',bd.quantity,'unit_cost',CAST(bd.unit_cost_snapshot AS CHAR),'cost_total',bd.cost_total,'expires_on',ib.expires_on,'received_at',ib.received_at))
         FROM stock_movements sm JOIN stock_movement_batch_details bd ON bd.movement_id=sm.id JOIN inventory_batches ib ON ib.id=bd.batch_id
         WHERE sm.transaction_id=t.id AND sm.product_id=d.product_id AND sm.movement_type='SALE'),JSON_ARRAY()))) FROM transaction_details d WHERE d.transaction_id=t.id),JSON_ARRAY()))
       FROM transactions t WHERE t.id=${id} LIMIT 1;")" || { transaction__error 'gagal mengambil detail transaksi.'; return 2; }

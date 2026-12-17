@@ -99,11 +99,11 @@ Aturan:
 ## 6. Kontrak fungsi Bash — wajib persis
 
 ```bash
-product_create <product_code> <name> <price> <min_stock>
+product_create <name> <price> <min_stock>
 product_list [active|inactive|all] [search] [low_stock:0|1]
 product_find --id <id>
 product_find --search <term> [active|inactive|all]
-product_update <id> <product_code> <name> <price> <min_stock>
+product_update <id> <name> <price> <min_stock>
 product_delete <id>
 ```
 

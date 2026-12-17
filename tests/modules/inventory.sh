@@ -14,6 +14,7 @@ db_query(){
   local sql="$1"; printf '%s\n' "$sql" >> "$TEST_QUERY_LOG"
   case "$sql" in
     *'SELECT DISTINCT product_id FROM inventory_batches'*) return 0 ;;
+    *'SELECT COUNT(*) FROM suppliers WHERE id='*) printf '1' ;;
     *'SELECT CONCAT(is_active,'*) printf '%s|%s|%s' "$TEST_ACTIVE" "$TEST_STOCK" "$TEST_AVG" ;;
     *'SELECT COALESCE(SUM(quantity_remaining),0) FROM inventory_batches'*) printf '%s' "$TEST_STOCK" ;;
     *'FROM products p WHERE p.is_active=1'*) printf '%s' '[]' ;;
@@ -49,21 +50,23 @@ declare -F cli_inventory__opening_valuation >/dev/null || fail 'CLI exposes open
 grep -Fq '[8] Valuasi saldo stok lama' "$ROOT/cli/modules/inventory.sh" || fail 'CLI includes opening valuation option'
 pass 'CLI inventory exposes FEFO, expired history, and legacy opening valuation'
 
-expect_rc 1 'Reject zero actor ID' inventory_add 0 7 1 1000
-expect_rc 1 'Reject zero product ID' inventory_add 77 0 1 1000
-expect_rc 1 'Reject zero quantity before touching database' inventory_add 77 7 0 1000
-expect_rc 1 'Reject zero unit cost' inventory_add 77 7 1 0
-expect_rc 1 'Reject decimal quantity' inventory_add 77 7 1.5 1000
-expect_rc 1 'Reject invalid expiry duration' inventory_add 77 7 1 1000 36501
+expect_rc 1 'Reject zero actor ID' inventory_add 0 7 1 1000 365 test IN 9
+expect_rc 1 'Reject stock IN without a supplier' inventory_add 77 7 1 1000 365 test IN 0
+expect_rc 1 'Reject zero product ID' inventory_add 77 0 1 1000 365 test IN 9
+expect_rc 1 'Reject zero quantity before touching database' inventory_add 77 7 0 1000 365 test IN 9
+expect_rc 1 'Reject zero unit cost' inventory_add 77 7 1 0 365 test IN 9
+expect_rc 1 'Reject decimal quantity' inventory_add 77 7 1.5 1000 365 test IN 9
+expect_rc 1 'Reject invalid expiry duration' inventory_add 77 7 1 1000 36501 test IN 9
 expect_rc 1 'Reject adjustment without explanation' inventory_adjust 77 7 1 ''
 expect_rc 1 'Reject invalid history movement' inventory_history '' DELETE 20
 pass 'Inventory input and monetary validation'
 
 # Every stock-in event must create a distinct batch; value = quantity * unit cost.
 TEST_STOCK=0 TEST_ACTIVE=1 TEST_AVG=NULL
-added="$(inventory_add 77 7 25 60000 365 'supplier receipt')" || fail 'Stock IN should succeed in mock transaction'
+added="$(inventory_add 77 7 25 60000 365 'supplier receipt' IN 9)" || fail 'Stock IN should succeed in mock transaction'
 jq -e '.ok == true and .batch_id == 11 and .movement.cost_total == 1500000' >/dev/null <<< "$added" || fail 'Stock IN returns batch and total acquisition cost'
 grep -Fq 'INSERT INTO inventory_batches' "$TEST_TX_LOG" || fail 'IN inserts a new receipt batch'
+grep -Fq 'supplier_id,quantity_received' "$TEST_TX_LOG" || fail 'IN links received batch to supplier'
 grep -Fq 'DATE_ADD(CURDATE(), INTERVAL 365 DAY)' "$TEST_TX_LOG" || fail 'IN persists the expiry date'
 grep -Fq 'average_cost=ROUND' "$TEST_TX_LOG" || fail 'IN recalculates weighted average HPP'
 pass 'IN creates batch, expiry date, batch cost, and weighted-average HPP'

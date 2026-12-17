@@ -24,6 +24,12 @@ inventory_api__body_uint() {
     ' <<< "$body" 2>/dev/null
 }
 
+inventory_api__body_has_field() {
+    local key="$1" body="${API_JSON-}"
+    [[ -n "$body" ]] || body='{}'
+    jq -e --arg key "$key" 'has($key)' >/dev/null 2>&1 <<< "$body"
+}
+
 inventory_api__body_optional_text() {
     local key="$1" body="${API_JSON-}"
     [[ -n "$body" ]] || body='{}'
@@ -54,15 +60,16 @@ api_route_inventory_list() {
 
 api_route_inventory_add() {
     inventory_api__method POST || return 0
-    local product_id quantity unit_cost expiry_days notes result rc
+    local product_id quantity unit_cost expiry_days supplier_id notes result rc
     product_id="$(inventory_api__body_uint product_id 1)" || { api_set_error 422 'product_id wajib berupa integer positif.'; return 0; }
     quantity="$(inventory_api__body_uint quantity 1 4294967295)" || { api_set_error 422 'quantity wajib integer positif sampai 4294967295.'; return 0; }
     unit_cost="$(inventory_api__body_uint unit_cost 1 9007199254740991)" || { api_set_error 422 'unit_cost wajib berupa integer Rupiah positif.'; return 0; }
-    if jq -e 'has("expiry_days")' >/dev/null 2>&1 <<< "${API_JSON:-{}}"; then
+    supplier_id="$(inventory_api__body_uint supplier_id 1 18446744073709551615)" || { api_set_error 422 'supplier_id wajib dipilih untuk stok masuk.'; return 0; }
+    if inventory_api__body_has_field expiry_days; then
         expiry_days="$(inventory_api__body_uint expiry_days 0 36500)" || { api_set_error 422 'expiry_days harus integer 0–36500.'; return 0; }
     else expiry_days=365; fi
     notes="$(inventory_api__body_optional_text notes)" || { api_set_error 422 'notes harus berupa string.'; return 0; }
-    if result="$(inventory_add "${SESSION_USER_ID:-}" "$product_id" "$quantity" "$unit_cost" "$expiry_days" "$notes" 2>&1)"; then
+    if result="$(inventory_add "${SESSION_USER_ID:-}" "$product_id" "$quantity" "$unit_cost" "$expiry_days" "$notes" IN "$supplier_id" 2>&1)"; then
         api_set_success 'Stok masuk berhasil dicatat.' "$result"
     else
         rc=$?
@@ -98,7 +105,7 @@ api_route_inventory_adjust() {
     product_id="$(inventory_api__body_uint product_id 1)" || { api_set_error 422 'product_id wajib berupa integer positif.'; return 0; }
     new_stock="$(inventory_api__body_uint new_stock 0 4294967295)" || { api_set_error 422 'new_stock wajib integer 0 sampai 4294967295.'; return 0; }
     unit_cost="$(inventory_api__body_uint unit_cost 1 9007199254740991 2>/dev/null || true)"
-    if jq -e 'has("expiry_days")' >/dev/null 2>&1 <<< "${API_JSON:-{}}"; then
+    if inventory_api__body_has_field expiry_days; then
         expiry_days="$(inventory_api__body_uint expiry_days 0 36500)" || { api_set_error 422 'expiry_days harus integer 0–36500.'; return 0; }
     else expiry_days=365; fi
     notes="$(inventory_api__body_optional_text notes)" || { api_set_error 422 'notes harus berupa string.'; return 0; }

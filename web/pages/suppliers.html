@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Supplier — MINI POS</title>
+  <link rel="stylesheet" href="/assets/css/style.css?v=6.1.0">
+  <script defer src="/assets/js/format.js?v=6.1.0"></script>
+  <script defer src="/assets/js/api.js?v=6.1.0"></script>
+  <script defer src="/assets/js/app.js?v=6.1.0"></script>
+  <script defer src="/assets/js/modules/suppliers.js?v=6.1.0"></script>
+  <style>
+    .suppliers-page .panel { margin-top:0; }
+    .suppliers-page .metric-grid + .table-panel { margin-top:30px; }
+    @media(max-width:760px) { .suppliers-page .metric-grid + .table-panel { margin-top:22px; } }
+    .suppliers-toolbar { display:grid; grid-template-columns:minmax(220px,1fr) minmax(150px,.5fr) auto auto; gap:12px; align-items:end; margin-bottom:17px; }
+    .suppliers-table-wrap { width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:13px; }
+    .suppliers-table { width:100%; min-width:940px; border-collapse:collapse; font-size:13px; }
+    .suppliers-table th,.suppliers-table td { padding:13px 12px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
+    .suppliers-table th { color:var(--muted); background:var(--surface-soft); font-size:11px; letter-spacing:.05em; text-transform:uppercase; }
+    .suppliers-table td { color:var(--ink); }
+    .suppliers-table tr:last-child td { border-bottom:0; }
+    .supplier-actions { display:flex; justify-content:flex-end; gap:7px; white-space:nowrap; }
+    .supplier-actions .button { padding:8px 10px; font-size:12px; }
+    .supplier-status { display:inline-flex; padding:5px 9px; border-radius:999px; color:var(--success); background:rgba(24,131,91,.12); font-size:11px; font-weight:800; }
+    .supplier-status.inactive { color:var(--muted); background:var(--surface-soft); }
+    .supplier-message { min-height:20px; margin:0 0 12px; color:var(--muted); font-size:13px; }
+    .supplier-empty { padding:30px 14px; color:var(--muted); text-align:center; }
+    .supplier-dialog { width:min(620px,calc(100% - 28px)); max-height:calc(100% - 32px); padding:0; overflow:auto; border:1px solid var(--line); border-radius:20px; color:var(--ink); background:var(--surface-strong); box-shadow:0 24px 80px rgba(0,0,0,.3); }
+    .supplier-dialog form,.supplier-dialog-content { display:grid; gap:14px; padding:24px; }
+    .supplier-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:13px; }
+    .supplier-form-grid .wide { grid-column:1/-1; }
+    .supplier-dialog-actions { display:flex; justify-content:flex-end; gap:9px; }
+    .supplier-detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .supplier-detail-item { display:grid; gap:5px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
+    .supplier-detail-item span { color:var(--muted); font-size:12px; }
+    .supplier-detail-item strong { color:var(--ink); font-size:15px; overflow-wrap:anywhere; }
+    .supplier-receipts { width:100%; border-collapse:collapse; font-size:12px; }
+    .supplier-receipts th,.supplier-receipts td { padding:9px; border-bottom:1px solid var(--line); text-align:left; }
+    .supplier-receipts th { color:var(--muted); font-size:10px; text-transform:uppercase; }
+    @media(max-width:850px) { .suppliers-toolbar { grid-template-columns:1fr 1fr; } }
+    @media(max-width:560px) { .suppliers-toolbar,.supplier-form-grid,.supplier-detail-grid { grid-template-columns:1fr; } .supplier-form-grid .wide { grid-column:auto; } .supplier-dialog form,.supplier-dialog-content { padding:18px; } }
+  </style>
+</head>
+<body data-page="suppliers" class="suppliers-page">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/dashboard.html"><span class="brand-mark">MP</span><span>MINI POS<small>Point of Sale System</small></span></a>
+      <p class="nav-caption">WORKSPACE</p>
+      <nav aria-label="Navigasi utama">
+        <a href="/dashboard.html"><span class="nav-symbol">◫</span>Dashboard</a>
+        <a href="/pages/products.html"><span class="nav-symbol">▦</span>Manajemen Barang</a>
+        <a class="active" href="/pages/suppliers.html"><span class="nav-symbol">♧</span>Supplier</a>
+        <a href="/pages/inventory.html"><span class="nav-symbol">▤</span>Pengelolaan Stok</a>
+        <a href="/pages/transactions.html"><span class="nav-symbol">＋</span>Transaksi Penjualan</a>
+        <a href="/pages/history.html"><span class="nav-symbol">◷</span>Riwayat Transaksi</a>
+        <a href="/pages/reports.html"><span class="nav-symbol">▥</span>Laporan Keuangan</a>
+      </nav>
+      <div class="sidebar-bottom"><div class="system-indicator" data-system-status data-state="checking" role="status"><i class="status-dot" aria-hidden="true"></i><span class="system-status-copy"><span data-system-label>Memeriksa koneksi...</span><small>Backend Bash + MariaDB</small></span></div><button class="button button-quiet sidebar-logout" type="button" data-logout>Keluar</button></div>
+    </aside>
+    <main class="main-content">
+      <header class="topbar">
+        <div><p class="eyebrow">MASTER DATA / PEMASOK</p><h1>Manajemen Supplier</h1><p class="page-subtitle">Kelola pemasok dan telusuri penerimaan barang yang terhubung ke batch persediaan.</p></div>
+        <div class="topbar-actions"><button class="theme-toggle" type="button" data-theme-toggle aria-label="Ganti tema"><span data-theme-icon>☼</span></button><button class="icon-button help-trigger" type="button" data-help-open aria-label="Petunjuk">?</button><div class="admin-chip">Admin: <strong data-admin-name>...</strong></div></div>
+      </header>
+      <section class="metric-grid" aria-label="Ringkasan supplier">
+        <article class="metric-card"><span>Supplier aktif</span><strong id="supplier-active-count">—</strong><small>Siap dipilih untuk stok masuk</small></article>
+        <article class="metric-card"><span>Total penerimaan</span><strong id="supplier-batch-count">—</strong><small>Batch pembelian tercatat</small></article>
+        <article class="metric-card"><span>Total unit diterima</span><strong id="supplier-unit-count">—</strong><small>Akumulasi pembelian supplier</small></article>
+      </section>
+      <section class="panel table-panel" aria-labelledby="suppliers-heading">
+        <div class="panel-heading"><div><p class="eyebrow">SUPPLIER DIRECTORY</p><h2 id="suppliers-heading">Daftar Supplier</h2></div><button id="supplier-add" class="button button-primary" type="button">+ Tambah Supplier</button></div>
+        <div class="suppliers-toolbar">
+          <label for="supplier-search">Cari supplier<input id="supplier-search" type="search" maxlength="120" placeholder="Kode, nama, atau nomor telepon"></label>
+          <label for="supplier-status-filter">Status<select id="supplier-status-filter"><option value="active">Aktif</option><option value="inactive">Nonaktif</option><option value="all">Semua</option></select></label>
+          <button id="supplier-refresh" class="button button-secondary" type="button">Muat Ulang</button>
+          <button id="supplier-reset" class="button button-quiet" type="button">Reset</button>
+        </div>
+        <p id="suppliers-message" class="supplier-message" role="status" aria-live="polite"></p>
+        <div class="suppliers-table-wrap">
+          <table class="suppliers-table"><thead><tr><th>ID</th><th>Kode</th><th>Nama Supplier</th><th>Kontak</th><th>Telepon</th><th class="numeric">Batch</th><th class="numeric">Unit Diterima</th><th>Status</th><th class="numeric">Aksi</th></tr></thead><tbody id="suppliers-table-body"></tbody></table>
+          <div id="suppliers-empty" class="supplier-empty" hidden>Belum ada supplier yang sesuai.</div>
+        </div>
+        <p class="table-footnote">Supplier yang dihapus akan dinonaktifkan, bukan dihapus permanen. Batch dan riwayat pembelian lama tetap terhubung agar audit persediaan tidak terputus.</p>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="supplier-dialog" class="supplier-dialog" aria-labelledby="supplier-dialog-title">
+    <form id="supplier-form">
+      <div><p class="eyebrow">SUPPLIER MASTER DATA</p><h2 id="supplier-dialog-title">Tambah Supplier</h2></div>
+      <input type="hidden" name="id">
+      <div class="supplier-form-grid">
+        <label>Kode supplier (otomatis)<input name="supplier_code" maxlength="40" readonly aria-readonly="true" placeholder="Dibuat otomatis saat disimpan"></label>
+        <label>Nama supplier *<input name="name" maxlength="120" required autocomplete="organization" placeholder="Nama toko/distributor"></label>
+        <label>Nama kontak<input name="contact_person" maxlength="100" autocomplete="name" placeholder="Nama sales / PIC"></label>
+        <label>Nomor telepon<input name="phone" maxlength="40" type="tel" autocomplete="tel" placeholder="08xxxxxxxxxx"></label>
+        <label>Email<input name="email" maxlength="120" type="email" autocomplete="email" placeholder="supplier@email.com"></label>
+        <label class="wide">Alamat<input name="address" maxlength="255" autocomplete="street-address" placeholder="Alamat supplier"></label>
+        <label class="wide">Catatan<input name="notes" maxlength="255" placeholder="Catatan tambahan (opsional)"></label>
+      </div>
+      <p id="supplier-form-message" class="form-message" role="alert" aria-live="assertive"></p>
+      <div class="supplier-dialog-actions"><button id="supplier-cancel" class="button button-quiet" type="button">Batal</button><button id="supplier-save" class="button button-primary" type="submit">Simpan Supplier</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="supplier-detail-dialog" class="supplier-dialog" aria-labelledby="supplier-detail-title">
+    <div class="supplier-dialog-content">
+      <div class="dialog-heading"><div><p class="eyebrow">SUPPLIER PROFILE</p><h2 id="supplier-detail-title">Detail Supplier</h2><p id="supplier-detail-subtitle" class="page-subtitle"></p></div><button class="icon-button" type="button" data-close-detail aria-label="Tutup">×</button></div>
+      <div class="supplier-detail-grid" id="supplier-detail-grid"></div>
+      <h3>Riwayat penerimaan terbaru</h3>
+      <div class="suppliers-table-wrap"><table class="supplier-receipts"><thead><tr><th>Batch / Barang</th><th>Jumlah</th><th>Modal/Unit</th><th>Sisa</th><th>Waktu</th></tr></thead><tbody id="supplier-receipts-body"></tbody></table><div id="supplier-receipts-empty" class="supplier-empty" hidden>Belum ada penerimaan yang tercatat.</div></div>
+      <div class="supplier-dialog-actions"><button class="button button-primary" type="button" data-close-detail>Selesai</button></div>
+    </div>
+  </dialog>
+</body>
+</html>

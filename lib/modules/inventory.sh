@@ -39,20 +39,25 @@ inventory__validate_notes() {
 }
 
 # Stok IN: satu input = satu batch, HPP agregat dihitung dari seluruh batch tersisa.
-# inventory_add USER_ID PRODUCT_ID QTY UNIT_COST [EXPIRY_DAYS] [NOTES] [IN|ADJUSTMENT]
+# inventory_add USER_ID PRODUCT_ID QTY UNIT_COST EXPIRY_DAYS NOTES IN|ADJUSTMENT SUPPLIER_ID
 inventory_add() {
-    (( $# >= 4 && $# <= 7 )) || { inventory__error 'inventory_add <admin_id> <product_id> <jumlah> <modal_per_unit> [hari_expired] [catatan] [IN|ADJUSTMENT]'; return 1; }
-    local qty cost days notes notes_sql sql result state_rc movement_type='IN'
+    (( $# == 8 )) || { inventory__error 'inventory_add <admin_id> <product_id> <jumlah> <modal_per_unit> <hari_expired> <catatan> <IN|ADJUSTMENT> <supplier_id|0>'; return 1; }
+    local qty cost days notes notes_sql sql result state_rc movement_type supplier_id supplier_sql supplier_active
     inventory__validate_context "$1" "$2" || return 1
     qty="$(inventory__uint "$3" "$INVENTORY_MAX_STOCK")" || { inventory__error 'Jumlah harus bilangan bulat positif.'; return 1; }
     cost="$(inventory__uint "$4" "$INVENTORY_MAX_SAFE_MONEY")" || { inventory__error 'Modal per unit harus Rupiah bulat positif.'; return 1; }
     [[ "$qty" != 0 && "$cost" != 0 ]] || { inventory__error 'Jumlah dan modal per unit harus lebih besar dari nol.'; return 1; }
-    if (( $# == 4 )); then days=365; notes='';
-    elif (( $# == 5 )); then
-        if [[ "$5" =~ ^[0-9]+$ ]]; then days="$5"; notes=''; else days=365; notes="$5"; fi
-    else days="$5"; notes="$6"; fi
-    if (( $# == 7 )); then movement_type="$7"; fi
+    days="$5"; notes="$6"; movement_type="$7"; supplier_id="$8"
     case "$movement_type" in IN|ADJUSTMENT) ;; *) inventory__error 'movement_type tidak valid.'; return 1 ;; esac
+    supplier_id="$(inventory__uint "$supplier_id" 18446744073709551615)" || { inventory__error 'ID supplier tidak valid.'; return 1; }
+    if [[ "$movement_type" == IN ]]; then
+        (( supplier_id > 0 )) || { inventory__error 'Supplier wajib dipilih untuk stok masuk (IN).'; return 1; }
+        supplier_active="$(db_query "SELECT COUNT(*) FROM suppliers WHERE id=${supplier_id} AND is_active=1;")" || { inventory__error 'gagal memeriksa supplier.'; return 2; }
+        [[ "$supplier_active" == 1 ]] || { inventory__error 'Supplier tidak ditemukan atau sedang nonaktif.'; return 3; }
+        supplier_sql="$supplier_id"
+    else
+        supplier_sql='NULL'
+    fi
     days="$(inventory__uint "$days" 36500)" || { inventory__error 'Masa berlaku harus 0–36500 hari (0 = tidak kedaluwarsa).'; return 1; }
     inventory__validate_notes "$notes" || return 1
     (( qty <= INVENTORY_MAX_SAFE_MONEY / cost )) || { inventory__error 'Total modal batch melewati batas nominal aman.'; return 1; }
@@ -78,21 +83,27 @@ SET average_cost=ROUND(((SELECT COALESCE(SUM(b.quantity_remaining*b.unit_cost),0
                             AND (b.expires_on IS NULL OR b.expires_on>=CURDATE())),0)+${qty}),6),
     stock=stock+${qty}
 WHERE p.id=${INVENTORY_PRODUCT_ID} AND p.is_active=1 AND p.stock<=(${INVENTORY_MAX_STOCK}-${qty})
-  AND (p.stock=0 OR p.average_cost IS NOT NULL);
+  AND (p.stock=0 OR p.average_cost IS NOT NULL)
+  AND (${supplier_sql} IS NULL OR EXISTS(SELECT 1 FROM suppliers s WHERE s.id=${supplier_id} AND s.is_active=1));
 SET @mp_updated=ROW_COUNT();
-INSERT INTO inventory_batches(product_id,received_by,quantity_received,quantity_remaining,unit_cost,expires_on,notes)
-SELECT ${INVENTORY_PRODUCT_ID},${INVENTORY_ACTOR_ID},${qty},${qty},${cost},${expiry_expr},${notes_sql} WHERE @mp_updated=1;
-SET @mp_batch_id=LAST_INSERT_ID();
+INSERT INTO inventory_batches(batch_code,product_id,received_by,supplier_id,quantity_received,quantity_remaining,unit_cost,expires_on,notes)
+SELECT CONCAT('TMP-BATCH-',REPLACE(UUID(),'-','')),${INVENTORY_PRODUCT_ID},${INVENTORY_ACTOR_ID},${supplier_sql},${qty},${qty},${cost},${expiry_expr},${notes_sql} WHERE @mp_updated=1;
+SET @mp_batch_id=IF(@mp_updated=1,LAST_INSERT_ID(),NULL);
+UPDATE inventory_batches SET batch_code=CONCAT('BATCH-',
+ CASE WHEN CHAR_LENGTH(CAST(id AS CHAR))<4 THEN LPAD(CAST(id AS CHAR),4,'0') ELSE CAST(id AS CHAR) END,'-',
+ RIGHT(CONCAT('000',CAST(product_id AS CHAR)),3),'-',
+ CASE WHEN supplier_id IS NULL THEN '000' ELSE RIGHT(CONCAT('000',CAST(supplier_id AS CHAR)),3) END,'-',
+ DATE_FORMAT(received_at,'%y%m%d')) WHERE id=@mp_batch_id;
 INSERT INTO stock_movements(product_id,user_id,transaction_id,movement_type,quantity,unit_cost_snapshot,cost_total,stock_before,stock_after,notes)
 SELECT p.id,${INVENTORY_ACTOR_ID},NULL,'${movement_type}',${qty},${cost},ROUND(${cost}*${qty},0),p.stock-${qty},p.stock,${notes_sql}
 FROM products p WHERE p.id=${INVENTORY_PRODUCT_ID} AND @mp_updated=1;
 SET @mp_movement_id=LAST_INSERT_ID();
 INSERT INTO stock_movement_batch_details(movement_id,batch_id,quantity,unit_cost_snapshot,cost_total)
 SELECT @mp_movement_id,@mp_batch_id,${qty},${cost},ROUND(${cost}*${qty},0) WHERE @mp_updated=1;
-SELECT JSON_OBJECT('ok',TRUE,'batch_id',@mp_batch_id,'expires_on',(SELECT expires_on FROM inventory_batches WHERE id=@mp_batch_id),
+SELECT JSON_OBJECT('ok',TRUE,'batch_id',@mp_batch_id,'batch_code',(SELECT batch_code FROM inventory_batches WHERE id=@mp_batch_id),'expires_on',(SELECT expires_on FROM inventory_batches WHERE id=@mp_batch_id),
  'product',(SELECT JSON_OBJECT('id',id,'product_code',product_code,'name',name,'stock',stock,'average_cost',CAST(average_cost AS CHAR),
  'stock_value',CAST(ROUND((SELECT COALESCE(SUM(quantity_remaining*unit_cost),0) FROM inventory_batches WHERE product_id=id),0) AS CHAR)) FROM products WHERE id=${INVENTORY_PRODUCT_ID}),
- 'movement',(SELECT JSON_OBJECT('id',id,'movement_type',movement_type,'quantity',quantity,'stock_before',stock_before,'stock_after',stock_after,'unit_cost_snapshot',CAST(unit_cost_snapshot AS CHAR),'cost_total',cost_total,'notes',notes) FROM stock_movements WHERE id=@mp_movement_id)) WHERE @mp_updated=1;"
+ 'supplier',(SELECT JSON_OBJECT('id',s.id,'supplier_code',s.supplier_code,'name',s.name) FROM suppliers s WHERE s.id=${supplier_id} AND ${supplier_sql} IS NOT NULL),'movement',(SELECT JSON_OBJECT('id',id,'movement_type',movement_type,'quantity',quantity,'stock_before',stock_before,'stock_after',stock_after,'unit_cost_snapshot',CAST(unit_cost_snapshot AS CHAR),'cost_total',cost_total,'notes',notes) FROM stock_movements WHERE id=@mp_movement_id)) WHERE @mp_updated=1;"
     if result="$(db_transaction "$sql")" && [[ -n "$result" ]]; then printf '%s\n' "$result"; return 0; fi
     inventory__error 'Pencatatan batch gagal. Periksa pesan MySQL di atas; transaksi dibatalkan tanpa mengubah saldo stok.'; return 2
 }
@@ -196,7 +207,7 @@ inventory_adjust() {
     days="$(inventory__uint "$days" 36500)" || { inventory__error 'Hari expired harus 0–36500.'; return 1; }
     (( cost > 0 )) || { inventory__error 'Modal per unit harus lebih besar dari nol.'; return 1; }
     delta=$((target-old))
-    inventory_add "$INVENTORY_ACTOR_ID" "$INVENTORY_PRODUCT_ID" "$delta" "$cost" "$days" "Stock opname: $notes" ADJUSTMENT
+    inventory_add "$INVENTORY_ACTOR_ID" "$INVENTORY_PRODUCT_ID" "$delta" "$cost" "$days" "Stock opname: $notes" ADJUSTMENT 0
 }
 
 # Give pre-v2 aggregate stock an opening batch and cost without adding units twice.
@@ -223,15 +234,18 @@ inventory_opening_valuation() {
 UPDATE products SET average_cost=${cost} WHERE id=${INVENTORY_PRODUCT_ID} AND is_active=1 AND stock=${INVENTORY_STOCK}
  AND NOT EXISTS(SELECT 1 FROM inventory_batches WHERE product_id=${INVENTORY_PRODUCT_ID} AND quantity_remaining>0);
 SET @mp_opening_ok=ROW_COUNT();
-INSERT INTO inventory_batches(product_id,received_by,quantity_received,quantity_remaining,unit_cost,expires_on,notes)
-SELECT ${INVENTORY_PRODUCT_ID},${INVENTORY_ACTOR_ID},${INVENTORY_STOCK},${INVENTORY_STOCK},${cost},${expiry_expr},${notes_sql} WHERE @mp_opening_ok=1;
-SET @mp_opening_batch=LAST_INSERT_ID();
+INSERT INTO inventory_batches(batch_code,product_id,received_by,supplier_id,quantity_received,quantity_remaining,unit_cost,expires_on,notes)
+SELECT CONCAT('TMP-BATCH-',REPLACE(UUID(),'-','')),${INVENTORY_PRODUCT_ID},${INVENTORY_ACTOR_ID},NULL,${INVENTORY_STOCK},${INVENTORY_STOCK},${cost},${expiry_expr},${notes_sql} WHERE @mp_opening_ok=1;
+SET @mp_opening_batch=IF(@mp_opening_ok=1,LAST_INSERT_ID(),NULL);
+UPDATE inventory_batches SET batch_code=CONCAT('BATCH-',
+ CASE WHEN CHAR_LENGTH(CAST(id AS CHAR))<4 THEN LPAD(CAST(id AS CHAR),4,'0') ELSE CAST(id AS CHAR) END,'-',
+ RIGHT(CONCAT('000',CAST(product_id AS CHAR)),3),'-000-',DATE_FORMAT(received_at,'%y%m%d')) WHERE id=@mp_opening_batch;
 INSERT INTO stock_movements(product_id,user_id,transaction_id,movement_type,quantity,unit_cost_snapshot,cost_total,stock_before,stock_after,notes)
 SELECT ${INVENTORY_PRODUCT_ID},${INVENTORY_ACTOR_ID},NULL,'ADJUSTMENT',${INVENTORY_STOCK},${cost},ROUND(${INVENTORY_STOCK}*${cost},0),0,${INVENTORY_STOCK},${notes_sql} WHERE @mp_opening_ok=1;
 SET @mp_opening_movement=LAST_INSERT_ID();
 INSERT INTO stock_movement_batch_details(movement_id,batch_id,quantity,unit_cost_snapshot,cost_total)
 SELECT @mp_opening_movement,@mp_opening_batch,${INVENTORY_STOCK},${cost},ROUND(${INVENTORY_STOCK}*${cost},0) WHERE @mp_opening_ok=1;
-SELECT JSON_OBJECT('ok',TRUE,'batch_id',@mp_opening_batch,'product',(SELECT JSON_OBJECT('id',id,'product_code',product_code,'name',name,'stock',stock,'average_cost',CAST(average_cost AS CHAR)) FROM products WHERE id=${INVENTORY_PRODUCT_ID})) WHERE @mp_opening_ok=1;"
+SELECT JSON_OBJECT('ok',TRUE,'batch_id',@mp_opening_batch,'batch_code',(SELECT batch_code FROM inventory_batches WHERE id=@mp_opening_batch),'product',(SELECT JSON_OBJECT('id',id,'product_code',product_code,'name',name,'stock',stock,'average_cost',CAST(average_cost AS CHAR)) FROM products WHERE id=${INVENTORY_PRODUCT_ID})) WHERE @mp_opening_ok=1;"
     if result="$(db_transaction "$sql")" && [[ -n "$result" ]]; then printf '%s\n' "$result"; return 0; fi
     inventory__error 'Valuasi saldo awal gagal atau barang sudah divaluasi. Tidak ada stok yang ditambahkan.'; return 3
 }
@@ -316,9 +330,11 @@ inventory_history() {
     case "$movement" in all) ;; IN|OUT|ADJUSTMENT|SALE|EXPIRED) msql=" AND sm.movement_type='${movement}'" ;; *) return 1 ;; esac
     limit="$(inventory__uint "$limit" 100)" || return 1; (( limit>=1 )) || return 1
     rows="$(db_query "SELECT JSON_OBJECT('id',sm.id,'product_id',sm.product_id,'product_code',p.product_code,'product_name',p.name,'username',u.username,
-      'transaction_id',sm.transaction_id,'movement_type',sm.movement_type,'quantity',sm.quantity,'unit_cost_snapshot',IF(sm.unit_cost_snapshot IS NULL,NULL,CAST(sm.unit_cost_snapshot AS CHAR)),
-      'cost_total',sm.cost_total,'stock_before',sm.stock_before,'stock_after',sm.stock_after,'notes',sm.notes,'created_at',sm.created_at,
-      'batches',COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT('batch_id',bd.batch_id,'quantity',bd.quantity,'unit_cost',CAST(bd.unit_cost_snapshot AS CHAR),'cost_total',bd.cost_total)) FROM stock_movement_batch_details bd WHERE bd.movement_id=sm.id),JSON_ARRAY()))
+      'transaction_id',sm.transaction_id,'invoice_number',(SELECT t.invoice_number FROM transactions t WHERE t.id=sm.transaction_id),'movement_type',sm.movement_type,'quantity',sm.quantity,'unit_cost_snapshot',IF(sm.unit_cost_snapshot IS NULL,NULL,CAST(sm.unit_cost_snapshot AS CHAR)),
+      'cost_total',sm.cost_total,'batch_code',(SELECT GROUP_CONCAT(DISTINCT b.batch_code ORDER BY b.batch_code SEPARATOR ', ') FROM stock_movement_batch_details bd JOIN inventory_batches b ON b.id=bd.batch_id WHERE bd.movement_id=sm.id),'stock_before',sm.stock_before,'stock_after',sm.stock_after,'notes',sm.notes,'created_at',sm.created_at,
+      'supplier_name',(SELECT GROUP_CONCAT(DISTINCT s.name ORDER BY s.name SEPARATOR ', ') FROM stock_movement_batch_details bd JOIN inventory_batches b ON b.id=bd.batch_id JOIN suppliers s ON s.id=b.supplier_id WHERE bd.movement_id=sm.id AND s.id IS NOT NULL),
+      'supplier_code',(SELECT GROUP_CONCAT(DISTINCT s.supplier_code ORDER BY s.supplier_code SEPARATOR ', ') FROM stock_movement_batch_details bd JOIN inventory_batches b ON b.id=bd.batch_id JOIN suppliers s ON s.id=b.supplier_id WHERE bd.movement_id=sm.id AND s.id IS NOT NULL),
+      'batches',COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT('batch_id',bd.batch_id,'batch_code',b.batch_code,'quantity',bd.quantity,'unit_cost',CAST(bd.unit_cost_snapshot AS CHAR),'cost_total',bd.cost_total)) FROM stock_movement_batch_details bd JOIN inventory_batches b ON b.id=bd.batch_id WHERE bd.movement_id=sm.id),JSON_ARRAY()))
       FROM stock_movements sm JOIN products p ON p.id=sm.product_id JOIN users u ON u.id=sm.user_id WHERE 1=1${psql}${msql}
       ORDER BY sm.created_at DESC,sm.id DESC LIMIT ${limit};")" || return 2
     inventory__rows_json "$rows"

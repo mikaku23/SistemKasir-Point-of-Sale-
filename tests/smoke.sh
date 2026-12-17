@@ -17,14 +17,22 @@ done
 bash tests/bootstrap_smoke.sh
 bash tests/modules/core.sh
 bash tests/modules/products.sh
+bash tests/modules/suppliers.sh
 bash tests/modules/inventory.sh
 bash tests/modules/transactions.sh
 bash tests/modules/history.sh
 bash tests/modules/reports.sh
 bash tests/cli_reports_v3.sh
+bash tests/cli_reports_legacy_supplier.sh
+bash tests/cli_suppliers_output.sh
+bash tests/cli_inventory_history_v6.sh
+bash tests/code_formats_v6.sh
+bash tests/display_zero_v6_1.sh
 bash tests/modules/dashboard.sh
 bash tests/cli_regressions.sh
 bash tests/api_router.sh
+bash tests/api_inventory.sh
+bash tests/api_suppliers.sh
 bash tests/api_transactions.sh
 bash tests/api_history_reports.sh
 bash tests/api_module_routes.sh
@@ -37,6 +45,7 @@ if command -v node >/dev/null 2>&1; then
     node --check web/assets/js/app.js
     node --check web/assets/js/modules/dashboard.js
     node --check web/assets/js/modules/inventory.js
+    node --check web/assets/js/modules/suppliers.js
     node --check web/assets/js/modules/products.js
     node --check web/assets/js/modules/transactions.js
     node --check web/assets/js/modules/history.js
@@ -51,6 +60,9 @@ if command -v node >/dev/null 2>&1; then
     node tests/js/v4.1-ui.test.cjs
     node tests/js/v4.3-ui.test.cjs
     node tests/js/v4.4-theme.test.cjs
+    node tests/js/v4.6-inventory-spacing.test.cjs
+    node tests/js/v5-suppliers.test.cjs
+    node tests/js/v5.3-report-supplier.test.cjs
     node tests/js/receipt-pdf.test.cjs
 else
     printf 'SKIP: Node.js tidak tersedia; JavaScript checks tidak dijalankan.\n'

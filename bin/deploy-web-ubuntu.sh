@@ -8,7 +8,7 @@ DEPLOY_USER="${SUDO_USER:-${USER:-haliq}}"
 
 usage() {
   echo "Usage: bash bin/deploy-web-ubuntu.sh [/var/www/mini-pos]"
-  echo "Run this from the source project directory after installing v4.4."
+  echo "Run this from the source project directory after installing v6.1.0."
 }
 
 if [[ "$WEB_ROOT_INPUT" == "-h" || "$WEB_ROOT_INPUT" == "--help" ]]; then usage; exit 0; fi
@@ -29,7 +29,7 @@ BACKUP_DIR="$HOME/mini-pos-backups"
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
 STAMP="$(date +%Y%m%d_%H%M%S)"
-BACKUP="$BACKUP_DIR/web_before_v4_4_${STAMP}.tar.gz"
+BACKUP="$BACKUP_DIR/web_before_v6_1_${STAMP}.tar.gz"
 
 echo "Membuat backup Web GUI sebelumnya: $BACKUP"
 sudo tar --exclude='./.git' -czf "$BACKUP" -C "$WEB_ROOT" .
@@ -37,7 +37,7 @@ sudo chown "$DEPLOY_USER":"$DEPLOY_USER" "$BACKUP"
 chmod 600 "$BACKUP"
 [[ -s "$BACKUP" ]] || { echo 'ERROR: backup deployment kosong; dibatalkan.' >&2; exit 1; }
 
-echo "Menyalin source v4.4 ke: $WEB_ROOT"
+echo "Menyalin source v6.1.0 ke: $WEB_ROOT"
 sudo rsync -a --delete \
   --exclude='/.git/' \
   --exclude='/config/database.conf' \
@@ -55,7 +55,7 @@ sudo find "$WEB_ROOT" -type d -exec chmod 750 {} \;
 sudo find "$WEB_ROOT" -type f -exec chmod 640 {} \;
 sudo chmod 750 "$WEB_ROOT/cgi-bin/api.cgi"
 sudo chmod 750 "$WEB_ROOT/bin/pos.sh" "$WEB_ROOT/bin/setup.sh" \
-  "$WEB_ROOT/bin/expire-stock.sh" "$WEB_ROOT/bin/upgrade-db-v3.sh" \
+  "$WEB_ROOT/bin/expire-stock.sh" "$WEB_ROOT/bin/upgrade-db-v3.sh" "$WEB_ROOT/bin/upgrade-db-v5.sh" "$WEB_ROOT/bin/upgrade-db-v6.sh" \
   "$WEB_ROOT/bin/install-ubuntu-source.sh" "$WEB_ROOT/bin/deploy-web-ubuntu.sh"
 sudo chmod 640 "$WEB_ROOT/config/database.conf"
 sudo install -d -o www-data -g www-data -m 700 "$WEB_ROOT/storage/sessions"
@@ -65,8 +65,9 @@ sudo apachectl configtest
 sudo systemctl reload apache2
 
 echo
-echo 'DEPLOY WEB GUI MINI POS v4.4 BERHASIL.'
+echo 'DEPLOY WEB GUI MINI POS v6.1.0 BERHASIL.'
 echo "Document root : $WEB_ROOT"
 echo "Backup        : $BACKUP"
 echo 'Konfigurasi database dan sesi yang sudah ada dipertahankan.'
+echo 'v6.1 tidak mengubah database. Database yang sudah selesai dimigrasikan ke v6.0 tidak perlu diubah.'
 echo 'Buka ulang browser dengan hard refresh (Ctrl+Shift+R).'

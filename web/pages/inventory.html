@@ -4,13 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pengelolaan Stok — MINI POS</title>
-  <link rel="stylesheet" href="/assets/css/style.css?v=4.4.0">
-  <script defer src="/assets/js/format.js?v=4.4.0"></script>
-  <script defer src="/assets/js/api.js?v=4.4.0"></script>
-  <script defer src="/assets/js/app.js?v=4.4.0"></script>
-  <script defer src="/assets/js/modules/inventory.js?v=4.4.0"></script>
+  <link rel="stylesheet" href="/assets/css/style.css?v=6.1.0">
+  <script defer src="/assets/js/format.js?v=6.1.0"></script>
+  <script defer src="/assets/js/api.js?v=6.1.0"></script>
+  <script defer src="/assets/js/app.js?v=6.1.0"></script>
+  <script defer src="/assets/js/modules/inventory.js?v=6.1.0"></script>
   <style>
     .inventory-page .panel { margin-top:0; }
+    /* Keep the inventory list and movement-history cards visually separate. */
+    .inventory-page .panel + .panel { margin-top:24px; }
     .inventory-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:22px; }
     /* Layout only: the shared stylesheet controls card colors for Light/Dark. */
     .inventory-metric { min-width:0; min-height:90px; padding:18px 20px; border-radius:16px; }
@@ -42,7 +44,8 @@
     .inventory-dialog [hidden] { display:none!important; }
     .inventory-note { margin:15px 0 0; color:var(--muted); font-size:11px; line-height:1.55; }
     @media(max-width:850px) { .inventory-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .inventory-toolbar { grid-template-columns:1fr 1fr; } .inventory-toolbar label:first-child { grid-column:1/-1; } }
-    @media(max-width:560px) { .inventory-metrics { gap:9px; } .inventory-metric { padding:13px; } .inventory-metric strong { font-size:19px; } .inventory-toolbar { grid-template-columns:1fr; } .inventory-toolbar label:first-child { grid-column:auto; } .inventory-toolbar .button { width:100%; } .inventory-dialog form { padding:19px; } }
+    @media(max-width:560px) { .inventory-page .panel + .panel { margin-top:18px; } .inventory-metrics { gap:9px; } .inventory-metric { padding:13px; } .inventory-metric strong { font-size:19px; } .inventory-toolbar { grid-template-columns:1fr; } .inventory-toolbar label:first-child { grid-column:auto; } .inventory-toolbar .button { width:100%; } .inventory-dialog form { padding:19px; } }
+    .inventory-supplier-field select { width:100%; }
   </style>
 </head>
 <body data-page="inventory" class="inventory-page">
@@ -112,7 +115,7 @@
         <p id="inventory-history-message" class="inventory-message" role="status" aria-live="polite"></p>
         <div class="inventory-table-wrap">
           <table class="inventory-table" style="min-width:1050px;">
-            <thead><tr><th>Waktu</th><th>Jenis</th><th>Barang</th><th class="numeric">Jumlah</th><th>Stok sebelum → sesudah</th><th class="numeric">Modal/unit</th><th class="numeric">Nilai</th><th>Admin</th><th>Catatan</th></tr></thead>
+            <thead><tr><th>Waktu</th><th>Jenis</th><th>Barang</th><th class="numeric">Jumlah</th><th>Stok sebelum → sesudah</th><th class="numeric">Modal/unit</th><th class="numeric">Nilai</th><th>Supplier</th><th>Admin</th><th>Catatan</th></tr></thead>
             <tbody id="inventory-history-body"></tbody>
           </table>
           <div id="inventory-history-empty" class="inventory-empty" hidden>Belum ada pergerakan stok untuk filter ini.</div>
@@ -126,6 +129,7 @@
       <div><p class="eyebrow" id="inventory-dialog-kicker">INVENTORY MOVEMENT</p><h2 id="inventory-dialog-title">Stok Masuk</h2></div>
       <input name="product_id" type="hidden">
       <p id="inventory-selected-product" class="help"></p>
+      <label id="inventory-supplier-field" for="inventory-supplier-id" hidden>Supplier pemasok <select id="inventory-supplier-id" name="supplier_id" disabled><option value="">Memuat supplier...</option></select><small class="help">Pilih pemasok yang tercantum pada bukti pembelian. Supplier akan tersimpan pada batch penerimaan ini.</small></label>
       <label id="inventory-quantity-field" for="inventory-quantity">Jumlah diterima
         <input id="inventory-quantity" name="quantity" type="number" min="1" max="4294967295" step="1" inputmode="numeric" required>
       </label>

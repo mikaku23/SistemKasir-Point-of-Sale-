@@ -1,0 +1,38 @@
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '../..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const app = read('web/assets/js/app.js');
+const page = read('web/pages/suppliers.html');
+const inventoryPage = read('web/pages/inventory.html');
+const inventoryJs = read('web/assets/js/modules/inventory.js');
+const suppliersJs = read('web/assets/js/modules/suppliers.js');
+const router = read('lib/api/router.sh');
+const apiRoute = read('lib/api/routes/suppliers.sh');
+const supplierModule = read('lib/modules/suppliers.sh');
+const inventoryModule = read('lib/modules/inventory.sh');
+const migration = read('database/migrations/20261217_add_suppliers.sql');
+const helper = read('bin/upgrade-db-v5.sh');
+function assert(ok, message) {
+  if (!ok) throw new Error(`FAIL: ${message}`);
+  console.log(`PASS: ${message}`);
+}
+assert(app.includes("['suppliers', '/pages/suppliers.html'"), 'Supplier navigation is added to the shared sidebar');
+assert(page.includes('data-page="suppliers"') && page.includes('id="supplier-form"'), 'Supplier page exposes the shared page shell and CRUD form');
+assert(page.includes('supplier-detail-dialog') && page.includes('supplier-receipts-body'), 'Supplier detail includes receipt history');
+assert(suppliersJs.includes("'suppliers.create'") && suppliersJs.includes("'suppliers.update'") && suppliersJs.includes("'suppliers.status'"), 'Supplier UI calls create, update, and soft-delete/reactivate API actions');
+assert(router.includes('suppliers.list') && router.includes('suppliers.create') && router.includes('suppliers.update') && router.includes('suppliers.delete'), 'Supplier actions are registered in the central router');
+assert(apiRoute.includes('api_require') === false, 'Supplier route handlers rely on central router guards, avoiding duplicated auth logic');
+assert(apiRoute.includes('supplier_set_active') && supplierModule.includes('supplier_set_active'), 'Supplier removal is soft-delete and preserves historic batch references');
+assert(inventoryPage.includes('id="inventory-supplier-id"') && inventoryJs.includes("api.apiRequest('suppliers.list'"), 'Stock IN form loads active suppliers');
+assert(inventoryJs.includes('Supplier wajib dipilih untuk stok masuk') && inventoryModule.includes('Supplier wajib dipilih untuk stok masuk'), 'Backend and frontend both require a supplier for new stock IN');
+assert(inventoryModule.includes('inventory_batches(batch_code,product_id,received_by,supplier_id'), 'Supplier ID is stored on the received inventory batch');
+assert(inventoryModule.includes("'supplier_name'") && inventoryModule.includes("'supplier_code'"), 'Inventory movement history exposes supplier identity');
+assert(inventoryModule.includes('GROUP_CONCAT(DISTINCT s.name') && inventoryModule.includes('GROUP_CONCAT(DISTINCT s.supplier_code'), 'Movement history aggregates all suppliers when one OUT consumes multiple batches');
+assert(migration.includes('supplier_id BIGINT UNSIGNED NULL') && migration.includes('FOREIGN KEY (supplier_id)'), 'Supplier migration adds nullable historical reference and foreign key');
+assert(helper.includes('--check') && helper.includes('--apply') && helper.includes('mariadb-dump'), 'Database helper checks, backs up, and applies missing schema components');
+assert((helper.match(/COUNT\(DISTINCT index_name\)/g) || []).length === 2, 'Supplier index checks count distinct index names, not index-column rows');
+const cli = read('cli/modules/inventory.sh');
+assert(cli.indexOf("supplier_data=\"$(supplier_list active)\"") < cli.indexOf("read -r -p 'Masukkan ID supplier dari daftar di atas: '"), 'CLI displays the supplier list before asking for supplier ID');
+assert(read('bin/pos.sh').includes('cli/modules/suppliers.sh') && read('lib/bootstrap.sh').includes('products suppliers inventory'), 'CLI and API bootstrap load the Supplier business module');
+console.log('PASS: MINI POS v5.3 Supplier checks complete.');

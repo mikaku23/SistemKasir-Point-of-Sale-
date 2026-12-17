@@ -27,6 +27,7 @@
     }
 
     const rupiah = value => window.MINIPOS_FORMAT.idr(value ?? 0);
+    const codeValue = window.MINIPOS_FORMAT.codeValue;
 
     const setMessage = (target, text, isError = false) => {
       target.textContent = text;
@@ -56,9 +57,9 @@
       products.forEach(product => {
         productsById.set(String(product.id), product);
         const row = document.createElement('tr');
-        addCell(row, product.id);
-        addCell(row, product.product_code);
-        addCell(row, product.name);
+        addCell(row, codeValue(product.id));
+        addCell(row, codeValue(product.product_code));
+        addCell(row, codeValue(product.name));
         addCell(row, rupiah(product.original_price ?? product.price), 'numeric');
         addCell(row, rupiah(product.final_price ?? product.price), 'numeric');
         const promoCell = addCell(row, Number(product.promo_percent || 0) > 0 ? `${product.promo_percent}%` : '—');
@@ -118,14 +119,14 @@
       form.reset();
       formMessage.textContent = '';
       form.elements.id.value = product ? product.id : '';
-      form.elements.product_code.value = product ? product.product_code : '';
+      form.elements.product_code.value = product ? codeValue(product.product_code) : 'Dibuat otomatis saat disimpan';
       form.elements.name.value = product ? product.name : '';
       form.elements.price.value = product ? product.price : '';
       form.elements.min_stock.value = product ? product.min_stock : '0';
       title.textContent = product ? 'Ubah Data Barang' : 'Tambah Barang';
       saveButton.textContent = product ? 'Simpan Perubahan' : 'Simpan Barang';
       dialog.showModal();
-      form.elements.product_code.focus();
+      form.elements.name.focus();
     };
 
     const closeForm = () => {
@@ -156,12 +157,12 @@
       }
 
       if (button.dataset.action === 'restore') {
-        if (!window.confirm(`Pulihkan barang "${product.name}" (${product.product_code})? Barang akan kembali aktif.`)) return;
+        if (!window.confirm(`Pulihkan barang "${codeValue(product.name)}" (${codeValue(product.product_code)})? Barang akan kembali aktif.`)) return;
         button.disabled = true;
         try {
           await api.apiRequest('products.restore', { method: 'POST', body: { id: Number(product.id) } });
           await loadProducts();
-          setMessage(message, `Barang ${product.product_code} berhasil dipulihkan.`);
+          setMessage(message, `Barang ${codeValue(product.product_code)} berhasil dipulihkan.`);
         } catch (error) {
           setMessage(message, error.message || 'Gagal memulihkan barang.', true);
           button.disabled = false;
@@ -170,13 +171,13 @@
       }
 
       if (button.dataset.action === 'deactivate') {
-        const confirmed = window.confirm(`Nonaktifkan barang "${product.name}" (${product.product_code})?\n\nData barang dan riwayat transaksi tetap disimpan.`);
+        const confirmed = window.confirm(`Nonaktifkan barang "${codeValue(product.name)}" (${codeValue(product.product_code)})?\n\nData barang dan riwayat transaksi tetap disimpan.`);
         if (!confirmed) return;
         button.disabled = true;
         try {
           await api.apiRequest('products.delete', { method: 'POST', body: { id: Number(product.id) } });
           await loadProducts();
-          setMessage(message, `Barang ${product.product_code} berhasil dinonaktifkan.`);
+          setMessage(message, `Barang ${codeValue(product.product_code)} berhasil dinonaktifkan.`);
         } catch (error) {
           setMessage(message, error.message || 'Gagal menonaktifkan barang.', true);
           button.disabled = false;
@@ -189,7 +190,6 @@
       if (isSaving) return;
 
       const idValue = form.elements.id.value.trim();
-      const code = form.elements.product_code.value;
       const name = form.elements.name.value;
       const price = Number(form.elements.price.value);
       const minStock = Number(form.elements.min_stock.value);
@@ -201,12 +201,12 @@
         setMessage(formMessage, 'Stok minimum harus berupa integer 0 sampai 4294967295.', true);
         return;
       }
-      if (!code.trim() || !name.trim()) {
-        setMessage(formMessage, 'Kode dan nama barang wajib diisi.', true);
+      if (!name.trim()) {
+        setMessage(formMessage, 'Nama barang wajib diisi.', true);
         return;
       }
 
-      const body = { product_code: code, name, price, min_stock: minStock };
+      const body = { name, price, min_stock: minStock };
       const action = idValue ? 'products.update' : 'products.create';
       if (idValue) body.id = Number(idValue);
 

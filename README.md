@@ -1,10 +1,41 @@
-# MINI POS — Point of Sale Administration System (Revisi v4.4)
+# MINI POS — Point of Sale Administration System (v6.1.0)
 
-## 0. Catatan rilis v4.4
+## Catatan rilis v6.1.0 — Konvensi Kode Kosong
+Nilai kode/ID yang tidak tersedia kini ditampilkan sebagai `0`, bukan tanda pisah; label gabungan tidak lagi menghasilkan nama kosong. Pusat Petunjuk menjelaskan seluruh format BRG, SUP, INV, dan BATCH beserta makna segmen angkanya. Tidak ada perubahan database. Lihat `CHANGELOG_V6.1.0.md`.
 
-Rilis v4.4 memperbaiki secara khusus kartu ringkasan Pengelolaan Stok yang masih putih pada tema gelap. Warna tidak lagi didefinisikan berulang pada CSS inline halaman; stylesheet utama mengatur latar, border, label, dan nilai dengan selector prioritas tinggi. Cache-buster diperbarui ke 4.4.0 untuk memaksa browser mengambil aset terbaru. Tidak ada perubahan database.
+## Catatan rilis v6.0.0 — Kode Otomatis Entitas
 
-Lihat `CHANGELOG_V4.4.0.md` dan `docs/UBUNTU_INSTALL_V4.4.md`.
+Kode Barang (`BRG`), Supplier (`SUP`), Invoice (`INV`), dan Batch (`BATCH`) kini dibuat otomatis oleh backend Bash dari ID/tanggal setelah baris tersimpan. Kode tidak lagi dimasukkan manual melalui CLI atau Web GUI. CLI riwayat pergerakan stok menampilkan modal per unit dan total modal sebagai Rupiah. Detail lengkap format ada di `docs/CODE_FORMATS_V6.md`.
+
+Upgrade database yang sudah berisi data dilakukan dengan `bash bin/upgrade-db-v6.sh --check`, lalu `--apply` hanya jika diperlukan. Helper membuat backup dan menormalkan kode tanpa menghapus transaksi, produk, supplier, atau batch. Panduan: `docs/UBUNTU_UPGRADE_V6.md`.
+
+## Catatan rilis v5.3.2 — Perapian detail Supplier pada CLI
+
+Bagian penerimaan supplier dan asal supplier per invoice kini ditampilkan sebagai blok berlabel, bukan satu baris panjang. Nilai tanggal, barang, jumlah, harga, pembelian, HPP, dan laba dibaca dalam kolom yang rapi. Format ini membungkus teks panjang untuk terminal sekitar 80 kolom. Tidak ada perubahan database atau business logic. Lihat `CHANGELOG_V5.3.2.md`.
+
+## Catatan rilis v5.3.1 — Perbaikan tampilan CLI dan parsing laporan
+
+Perbaikan CLI detail Supplier menjadi ringkasan terstruktur: profil, ringkasan penerimaan, dan riwayat batch dengan format Rupiah. Perbaikan penting pada parser detail laporan: kode supplier kosong pada batch historis kini diberi placeholder agar pembacaan TSV Bash tidak menggeser kolom tanggal, jumlah, modal/unit, HPP, dan laba. Tidak ada perubahan database atau migrasi.
+
+## 0. Catatan rilis v5.3.0 — Supplier dan Rincian Keuangan
+
+Rilis ini menambahkan jejak supplier ke rincian laporan tanpa mencampur pembelian stok dengan transaksi penjualan atau menghitung modal pembelian dua kali. Pada detail laporan, sistem menampilkan daftar penerimaan batch dari supplier (tanggal, supplier, barang, jumlah, modal/unit, nilai perolehan, expired, petugas) serta menelusuri supplier asal yang batch-nya benar-benar digunakan oleh setiap invoice berdasarkan alokasi FEFO. Jika satu transaksi mengambil stok dari beberapa batch/supplier, semua asal batch ditampilkan terpisah. Batch historis tanpa supplier diberi label tidak tercatat; sistem tidak menebak asalnya.
+
+Nilai penerimaan supplier = jumlah diterima × biaya perolehan per unit. Nilai tersebut menambah aset persediaan dan tidak langsung mengurangi laba saat stok masuk. HPP baru diakui saat unit dari batch terjual; pengurangan stok non-penjualan tetap mengikuti perhitungan rugi stok yang sudah ada. Modul ini mencatat nilai perolehan, bukan status pelunasan atau utang supplier. Tidak ada perubahan skema database atau migrasi baru pada v5.3.
+
+CLI dan Web GUI sama-sama menampilkan rincian pembelian supplier dan asal supplier pada alokasi transaksi ketika pengguna membuka detail laporan. Jarak antara kartu ringkasan supplier dan tabel direktori juga diperlebar. Lihat `CHANGELOG_V5.3.0.md`.
+
+## 0. Catatan rilis v4.6
+
+Rilis v4.6 merapikan jarak vertikal antara panel Daftar Persediaan dan Riwayat Pergerakan Stok. Jarak panel dibuat 24px pada desktop dan 18px pada layar kecil agar tidak terlihat bertabrakan. Tidak ada perubahan backend, API, atau database. Cache-buster diperbarui ke 4.6.0.
+
+Lihat `CHANGELOG_V4.6.0.md` dan `docs/UBUNTU_INSTALL_V4.6.md`.
+
+## Catatan rilis v4.5
+
+Rilis v4.5 memperbaiki secara khusus kartu ringkasan Pengelolaan Stok yang masih putih pada tema gelap. Warna tidak lagi didefinisikan berulang pada CSS inline halaman; stylesheet utama mengatur latar, border, label, dan nilai dengan selector prioritas tinggi. Cache-buster diperbarui ke 4.5.0 untuk memaksa browser mengambil aset terbaru. Tidak ada perubahan database.
+
+Lihat `CHANGELOG_V4.5.0.md` dan `docs/UBUNTU_INSTALL_V4.5.md`.
 
 Aplikasi administrasi kasir untuk minimarket/toko kecil. MINI POS mempertahankan satu backend business logic Bash, satu database MySQL/MariaDB, dan dua antarmuka: CLI dan Web GUI.
 
@@ -12,6 +43,10 @@ Aplikasi administrasi kasir untuk minimarket/toko kecil. MINI POS mempertahankan
 - **CLI:** `bash bin/pos.sh`.
 - **Web:** HTML, CSS, JavaScript, Apache CGI (`cgi-bin/api.cgi`).
 - **UI:** Aura Cloud Inspired Clear Liquid Glass, Light/Dark, desktop-first dan responsif.
+
+## Format Kode Otomatis v6.0
+
+Barang `BRG-YY-NNN`, Supplier `SUP-YY-NNN`, Invoice `INV-YYMMDD-NNNN-RRR`, dan Batch `BATCH-NNNN-PPP-SSS-YYMMDD` dibuat otomatis oleh Bash berdasarkan ID serta tanggal. CLI/Web tidak meminta kode manual. Untuk database yang sudah berisi data, jalankan `bin/upgrade-db-v6.sh --check` dan `--apply` hanya bila pemeriksaan menyatakan perlu. Lihat `docs/CODE_FORMATS_V6.md` dan `docs/UBUNTU_UPGRADE_V6.md`.
 
 ## 1. Catatan rilis v4.3 — Penyempurnaan Web GUI
 
@@ -306,6 +341,8 @@ Smoke test memakai database mock untuk menguji aturan bisnis, API/router, valida
 - `web/` — HTML/CSS/JavaScript.
 - `database/schema.sql` — schema lengkap fresh install.
 - `database/migrations/20261217_add_batches_tax_promotions.sql` — upgrade v1 ke v2, sekali saja.
+- `database/migrations/20261217_add_suppliers.sql` — migrasi Supplier v5.0; untuk upgrade database v5 ke v6 gunakan helper `bin/upgrade-db-v6.sh`.
+- `lib/modules/suppliers.sh` — business logic master Supplier bersama untuk CLI dan GUI.
 - `tests/` — unit/mock tests dan smoke test.
 - `docs/PANDUAN_BASH_DAN_HTML.md` — relasi latihan Bash dan implementasi HTML/CGI MINI POS.
 
@@ -319,3 +356,9 @@ Permission session `700/600` tetap dipaksa dan diverifikasi di Linux. Git Bash b
 ## Rilis v4.3
 
 Pembaruan 4.3 menormalkan shell navigasi di semua halaman, membuat pusat petunjuk tersedia termasuk halaman login, menstabilkan tema gelap/terang untuk kartu stok dan pengaturan transaksi yang memakai CSS lama, meningkatkan keterbacaan dan konsistensi font, menghilangkan rumus inti dari halaman laporan (rumus tetap ada di Petunjuk), serta menyempurnakan struk thermal dan PDF yang diunduh. Business logic Bash, API, CLI, dan schema database v3.0 tetap dipertahankan; v4.3 menambahkan health endpoint minimal untuk indikator koneksi.
+
+## MINI POS v5.0 — Supplier Management
+
+Version 5.0 adds supplier master data to CLI and Web GUI. Supplier management includes create, search/list, detail with batch receipt history, edit, deactivate, and reactivate. Deactivation is a soft-delete to keep historical batch references intact. Every new stock-in (IN) must select an active supplier; existing batches remain supplier-unassigned unless they are newly received.
+
+For an existing v4.x database on Ubuntu, run `bash bin/upgrade-db-v5.sh --check` then `bash bin/upgrade-db-v5.sh --apply`. The helper creates a backup before applying missing schema components. See `docs/UBUNTU_INSTALL_V5.0.md` and `docs/RELEASE_V5.0.md`.

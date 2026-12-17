@@ -1,31 +1,40 @@
-# MINI POS v4.4 — Pembaruan Ubuntu
+# Patch MINI POS v6.1
 
-Pembaruan ini khusus memperbaiki kartu ringkasan stok yang masih putih pada tema gelap. CSS halaman stok tidak lagi mengatur warna latar sendiri; stylesheet bersama mengatur warna kartu melalui ID khusus dan selector tema yang lebih kuat. Semua halaman memakai cache-buster `4.4.0`.
+v6.1 tidak mengubah skema atau data database; tidak perlu menjalankan migrasi.
 
-## 1. Pasang source
-Ekstrak ZIP ke folder sementara, kemudian jalankan dari folder paket:
+Rilis v6.1 menyeragamkan tampilan nilai kode/ID yang tidak tersedia menjadi 0, serta memperjelas petunjuk format kode otomatis Barang, Supplier, Invoice, dan Batch. Kode dihasilkan oleh business logic Bash setelah ID database tersedia; kode tidak diminta dari CLI maupun Web GUI. Aturan rinci tersedia di `docs/CODE_FORMATS_V6.md`.
+
+## Perubahan kode
+
+- Barang: `BRG-YY-NNN` (tahun dibuat + ID minimum tiga digit).
+- Supplier: `SUP-YY-NNN` (tahun dibuat + ID minimum tiga digit).
+- Invoice: `INV-YYMMDD-NNNN-RRR` (tanggal, ID minimum empat digit, suffix tiga digit).
+- Batch: `BATCH-NNNN-PPP-SSS-YYMMDD` (ID batch, tiga digit akhir ID barang/supplier, tanggal masuk; `SSS=000` tanpa supplier).
+- CLI riwayat pergerakan menampilkan modal/unit dan total modal dalam format Rupiah, bersama kode batch/supplier.
+- Update data barang/supplier tidak mengganti kode otomatis.
+- Database helper backfill mempertahankan data lama dan membuat backup.
+
+## Upgrade Ubuntu
 
 ```bash
 bash bin/install-ubuntu-source.sh /home/haliq/SistemKasir-Point-of-Sale
-```
-
-Installer membuat backup source dan mempertahankan `.git`, `config/database.conf`, serta sesi.
-
-## 2. Jalankan tes
-
-```bash
 cd /home/haliq/SistemKasir-Point-of-Sale
 bash tests/smoke.sh
+bash bin/upgrade-db-v6.sh --check
 ```
 
-## 3. Perbarui Web GUI Apache
+Jika pemeriksaan menyatakan perlu pembaruan:
+
+```bash
+bash bin/upgrade-db-v6.sh --apply
+bash bin/upgrade-db-v6.sh --check
+```
+
+Lalu deploy GUI:
 
 ```bash
 bash bin/deploy-web-ubuntu.sh /var/www/mini-pos
 sudo systemctl restart apache2
 ```
 
-Buka `http://mini-pos.local/pages/inventory.html`, lalu tekan `Ctrl+Shift+R`. Pastikan kartu Produk Aktif, Total Unit Stok, Stok Menipis, dan Belum Tervaluasi berubah menjadi biru gelap pada tema gelap, dengan teks terang yang terbaca.
-
-## Database
-Tidak ada perubahan business logic, API, maupun skema database pada v4.4. Tidak perlu menjalankan migrasi, `schema.sql`, atau `seed.sql`.
+Jangan import ulang `schema.sql`/`seed.sql` dan jangan reset database yang sudah berisi data. Baca `docs/UBUNTU_UPGRADE_V6.md` sebelum upgrade.

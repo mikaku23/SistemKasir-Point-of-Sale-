@@ -18,6 +18,7 @@ db_query(){
   [[ "$TEST_QUERY_FAIL" == 0 ]] || return 1
   case "$sql" in
     *'WITH cart AS'*) printf '%s\n' "$TEST_QUERY_RESULT" ;;
+    *'FROM transactions t WHERE t.checkout_token='*) printf '%s\n' "$TEST_VERIFIED_RESULT" ;;
     *'FROM transactions t WHERE t.invoice_number='*) printf '%s\n' "$TEST_VERIFIED_RESULT" ;;
     *'FROM transactions t WHERE t.id='*) printf '%s\n' "$TEST_DETAIL_RESULT" ;;
     *) printf 'Unexpected Transactions query: %s\n' "$sql" >&2; return 1 ;;
@@ -55,7 +56,7 @@ pass 'Quote applies PPN/promo and checks stock batch consistency'
 created="$(transaction_create 1 20000 7:2)" || fail 'Atomic transaction should return success from mock DB'
 jq -e '.ok == true and .id == 42 and .total == 10000' >/dev/null <<< "$created" || fail 'Sale result JSON contract'
 sql="$(cat "$TEST_SQL_LOG")"
-grep -Fq 'INSERT INTO transactions(invoice_number,user_id,subtotal,discount_total,tax_setting_id,tax_percent_snapshot,tax_amount,total,paid,change_amount)' <<< "$sql" || fail 'Sale stores immutable financial and PPN snapshots'
+grep -Fq 'INSERT INTO transactions(invoice_number,checkout_token,user_id,subtotal,discount_total,tax_setting_id,tax_percent_snapshot,tax_amount,total,paid,change_amount)' <<< "$sql" || fail 'Sale stores immutable financial and PPN snapshots'
 grep -Fq 'INSERT INTO inventory_batches' <<< "$sql" && fail 'Sale must not create incoming inventory batches'
 grep -Fq "ORDER BY (b.expires_on IS NULL),b.expires_on,b.received_at,b.id" <<< "$sql" || fail 'Sale must consume FEFO batches'
 grep -Fq 'INSERT INTO stock_movement_batch_details' <<< "$sql" || fail 'Sale stores exact batch allocation history'

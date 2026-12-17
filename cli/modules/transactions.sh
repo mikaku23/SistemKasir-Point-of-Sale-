@@ -12,7 +12,7 @@ cli_transactions__tax_menu() {
     current="$(tax_get_current)" || { printf 'Tidak dapat membaca pengaturan PPN.\n' >&2; return 1; }
     printf '\n========== PENGATURAN PPN =========\n'
     if [[ "$(jq -r '.is_active' <<< "$current")" == true || "$(jq -r '.is_active' <<< "$current")" == 1 ]]; then
-        printf 'PPN aktif: %s%% (ID pengaturan #%s)\n' "$(jq -r '.tax_percent' <<< "$current")" "$(jq -r '.id' <<< "$current")"
+        printf 'PPN aktif: %s%% (ID pengaturan #%s)\n' "$(jq -r '.tax_percent // 0' <<< "$current")" "$(mini_pos_code_value "$(jq -r '.id // 0' <<< "$current")")"
     else printf 'PPN belum diaktifkan. Default transaksi: 0%%.\n'; fi
     printf '[1] Buat / ubah PPN\n[2] Hapus (nonaktifkan) PPN\n[0] Kembali\n'
     read -r -p 'Pilih: ' choice
@@ -48,7 +48,7 @@ cli_transactions__promo_menu() {
           else printf 'Gagal memuat promo.\n' >&2; fi
           ;;
         2)
-          product_list active | jq -r '.[] | "\(.id)\t\(.product_code)\t\(.name)\t\(.price)"' | while IFS=$'\t' read -r pid pcode pname pprice; do printf "ID %s | %s | %s | Harga %s\n" "$pid" "$pcode" "$pname" "$(mini_pos_format_idr "$pprice")"; done
+          product_list active | jq -r '.[] | [((.id // 0)|tostring),(if .product_code == null or .product_code == "" then "0" else (.product_code|tostring) end),(if .name == null or .name == "" then "0" else (.name|tostring) end),(.price // 0|tostring)] | @tsv' | while IFS=$'\t' read -r pid pcode pname pprice; do printf "ID %s | %s | %s | Harga %s\n" "$pid" "$pcode" "$pname" "$(mini_pos_format_idr "$pprice")"; done
           read -r -p 'ID barang: ' product_id
           read -r -p 'Diskon persen: ' percent
           read -r -p 'Masa aktif (hari): ' days
@@ -83,12 +83,12 @@ cli_transactions__print_receipt() {
     printf '|                         MINI POS                             |\n'
     printf '|                    BUKTI PEMBAYARAN                          |\n'
     printf '+--------------------------------------------------------------+\n'
-    printf 'Invoice : %s\n' "$(jq -r '.invoice_number' <<< "$detail")"
+    printf 'Invoice : %s\n' "$(mini_pos_code_value "$(jq -r '.invoice_number // 0' <<< "$detail")")"
     printf 'Tanggal : %s\n' "$(jq -r '.created_at' <<< "$detail")"
     printf 'Kasir   : %s\n' "$(jq -r '.cashier // "Admin"' <<< "$detail")"
     printf '%s\n' '---------------------------------------------------------------'
     while IFS= read -r item; do
-        printf '%s\n' "$(jq -r '(.product_code // "-") + " - " + (.name // "-")' <<< "$item")"
+        printf '%s\n' "$(mini_pos_code_pair "$(jq -r '.product_code // empty' <<< "$item")" "$(jq -r '.name // empty' <<< "$item")")"
         printf '  %s x %s = %s\n' "$(jq -r '.quantity' <<< "$item")" \
           "$(mini_pos_format_idr "$(jq -r '.unit_price' <<< "$item")")" \
           "$(mini_pos_format_idr "$(jq -r '.subtotal' <<< "$item")")"
@@ -98,9 +98,9 @@ cli_transactions__print_receipt() {
               "$(jq -r '.promo_percent' <<< "$item")" \
               "$(mini_pos_format_idr "$(jq -r '.discount_subtotal' <<< "$item")")"
         fi
-        while IFS=$'\t' read -r batch_id batch_qty batch_cost batch_total batch_expiry; do
-            printf '  Batch #%s: %s unit | HPP/unit %s | HPP batch %s | Expired: %s\n' "$batch_id" "$batch_qty" "$(mini_pos_format_idr "$batch_cost")" "$(mini_pos_format_idr "$batch_total")" "$batch_expiry"
-        done < <(jq -r '.batch_allocations[]? | [(.batch_id|tostring),(.quantity|tostring),(.unit_cost|tostring),(.cost_total|tostring),(.expires_on // "Tanpa expired")] | @tsv' <<< "$item")
+        while IFS=$'\t' read -r batch_code batch_qty batch_cost batch_total batch_expiry; do
+            printf '  %s: %s unit | HPP/unit %s | HPP batch %s | Expired: %s\n' "$batch_code" "$batch_qty" "$(mini_pos_format_idr "$batch_cost")" "$(mini_pos_format_idr "$batch_total")" "$batch_expiry"
+        done < <(jq -r '.batch_allocations[]? | [(if .batch_code == null or .batch_code == "" then "0" else (.batch_code|tostring) end),(.quantity // 0|tostring),(.unit_cost // 0|tostring),(.cost_total // 0|tostring),(.expires_on // "Tanpa expired")] | @tsv' <<< "$item")
     done < <(jq -c '.items[]' <<< "$detail")
     printf '%s\n' '---------------------------------------------------------------'
     printf '%-30s %s\n' 'Penjualan bersih' "$(mini_pos_format_idr "$(jq -r '.subtotal' <<< "$detail")")"
@@ -123,7 +123,7 @@ cli_transactions__sale() {
     printf '             TRANSAKSI BARU\n'
     printf '=========================================\n'
     printf 'Daftar barang aktif (harga asli -> harga akhir, stok tersedia):\n'
-    if ! product_list active | jq -r '.[] | [(.id|tostring),.product_code,.name,(.price|tostring),((.final_price // .price)|tostring),((.promo_percent // 0)|tostring),(.stock|tostring)] | @tsv' | while IFS=$'\t' read -r pid pcode pname original final promo qty; do printf 'ID %s | %s | %s | %s -> %s | Promo %s%% | Stok %s\n' "$pid" "$pcode" "$pname" "$(mini_pos_format_idr "$original")" "$(mini_pos_format_idr "$final")" "$promo" "$qty"; done; then
+    if ! product_list active | jq -r '.[] | [((.id // 0)|tostring),(if .product_code == null or .product_code == "" then "0" else (.product_code|tostring) end),(if .name == null or .name == "" then "0" else (.name|tostring) end),(.price // 0|tostring),((.final_price // .price // 0)|tostring),((.promo_percent // 0)|tostring),(.stock // 0|tostring)] | @tsv' | while IFS=$'\t' read -r pid pcode pname original final promo qty; do printf 'ID %s | %s | %s | %s -> %s | Promo %s%% | Stok %s\n' "$pid" "$pcode" "$pname" "$(mini_pos_format_idr "$original")" "$(mini_pos_format_idr "$final")" "$promo" "$qty"; done; then
         printf 'Gagal memuat barang.\n' >&2; return 1
     fi
     printf '\nMasukkan ID dan jumlah. Tekan Enter pada ID untuk menghitung keranjang.\n'
@@ -155,7 +155,7 @@ cli_transactions__sale() {
         if detail="$(transaction_get_detail "$transaction_id")"; then
             cli_transactions__print_receipt "$detail"
         else
-            printf '\nTransaksi tersimpan dengan invoice %s, tetapi detail struk gagal dimuat. Gunakan menu Riwayat Transaksi.\n' "$(jq -r '.invoice_number' <<< "$result")" >&2
+            printf '\nTransaksi tersimpan dengan invoice %s, tetapi detail struk gagal dimuat. Gunakan menu Riwayat Transaksi.\n' "$(mini_pos_code_value "$(jq -r '.invoice_number // 0' <<< "$result")")" >&2
             printf 'TOTAL: %s | DIBAYAR: %s | KEMBALIAN: %s\n' \
               "$(mini_pos_format_idr "$(jq -r '.total' <<< "$result")")" \
               "$(mini_pos_format_idr "$(jq -r '.paid' <<< "$result")")" \

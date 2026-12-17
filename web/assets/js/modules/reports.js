@@ -6,6 +6,8 @@
 
     const $ = selector => document.querySelector(selector);
     const money = value => window.MINIPOS_FORMAT.idr(value ?? 0);
+    const codeValue = window.MINIPOS_FORMAT.codeValue;
+    const codeLabel = window.MINIPOS_FORMAT.codeLabel;
     const integer = value => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(value || 0));
     const percent = value => value == null ? 'Belum lengkap' : `${Number(value).toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`;
     const dateText = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
@@ -119,8 +121,13 @@
       (data.batch_profitability || []).forEach(batch => {
         const row = document.createElement('tr');
         const product = document.createElement('td');
-        product.innerHTML = `<strong>#${escapeHtml(batch.batch_id)} · ${escapeHtml(batch.product_name)}</strong><small class="cell-subtitle">${escapeHtml(batch.product_code)} · Expired: ${escapeHtml(batch.expires_on || 'Tanpa expired')}</small>`;
+        product.innerHTML = `<strong>${escapeHtml(codeValue(batch.batch_code))} · ${escapeHtml(codeValue(batch.product_name))}</strong><small class="cell-subtitle">${escapeHtml(codeValue(batch.product_code))} · Expired: ${escapeHtml(batch.expires_on || 'Tanpa expired')}</small>`;
         row.append(product);
+        const supplier = document.createElement('td');
+        supplier.textContent = batch.supplier_id == null
+          ? codeLabel('0', 'Supplier tidak tercatat (batch historis)')
+          : codeLabel(batch.supplier_code, batch.supplier_name);
+        row.append(supplier);
         const soldQty = Number(batch.sold_quantity || 0);
         const averageFinal = batch.average_final_unit_price ?? (soldQty > 0 ? Number(batch.sales_revenue || 0) / soldQty : null);
         const nonSalesQty = Number(batch.manual_out_quantity || 0) + Number(batch.expired_quantity || 0) + Number(batch.adjustment_down_quantity || 0);
@@ -153,6 +160,48 @@
       reconciliation.textContent = data.batch_reconciliation_complete
         ? `REKONSILIASI COCOK — Penjualan bersih batch ${money(data.batch_sales_revenue_total)} = omzet bersih ${money(data.revenue)}; HPP batch ${money(data.batch_sales_cogs_total)} = HPP laporan ${money(data.cogs)}; laba kotor batch ${money(data.batch_gross_profit_total)} = laba kotor laporan ${money(data.gross_profit)}. Modal awal batch pada baris detail tidak dikurangkan seluruhnya; hanya HPP unit terjual yang masuk ke biaya penjualan.`
         : `REKONSILIASI BELUM LENGKAP — Penjualan bersih batch ${money(data.batch_sales_revenue_total)} dibanding omzet ${money(data.revenue)}; HPP batch ${money(data.batch_sales_cogs_total)} dibanding HPP laporan ${showValue(data.cogs)}. Periksa transaksi lama, saldo batch, atau alokasi FEFO.`;
+    }
+
+    function renderSupplierDetails(data) {
+      const receiptsBody = $('#reports-supplier-receipts-body');
+      receiptsBody.replaceChildren();
+      (data.supplier_receipts || []).forEach(item => {
+        const row = document.createElement('tr');
+        const supplierName = item.supplier_id == null
+          ? codeLabel('0', 'Supplier tidak tercatat (batch historis)')
+          : codeLabel(item.supplier_code, item.supplier_name);
+        const productName = `${codeValue(item.batch_code)} · ${codeLabel(item.product_code, item.product_name)}`;
+        [item.received_at, supplierName, codeValue(item.batch_code), productName,
+          `${integer(item.quantity_received)} unit`, money(item.unit_cost), money(item.purchase_value),
+          item.expires_on || 'Tanpa expired', item.received_by || '—'].forEach((value, index) => {
+          const cell = document.createElement('td');
+          cell.textContent = String(value ?? '—');
+          if (index >= 4 && index <= 6) cell.className = 'numeric';
+          row.append(cell);
+        });
+        receiptsBody.append(row);
+      });
+      $('#reports-supplier-receipts-empty').hidden = (data.supplier_receipts || []).length !== 0;
+
+      const salesBody = $('#reports-supplier-sales-body');
+      salesBody.replaceChildren();
+      (data.supplier_sales_trace || []).forEach(item => {
+        const row = document.createElement('tr');
+        const supplierName = item.supplier_id == null
+          ? codeLabel('0', 'Supplier tidak tercatat (batch historis)')
+          : codeLabel(item.supplier_code, item.supplier_name);
+        const productName = `${codeLabel(item.product_code, item.product_name)} · ${codeValue(item.batch_code)}`;
+        [codeValue(item.invoice_number), item.sold_at, supplierName, productName,
+          `${integer(item.quantity)} unit`, money(item.sales_unit_price), money(item.allocated_revenue),
+          money(item.unit_cost), money(item.allocated_cogs), money(item.allocated_gross_profit)].forEach((value, index) => {
+          const cell = document.createElement('td');
+          cell.textContent = String(value ?? '—');
+          if (index >= 4) cell.className = 'numeric';
+          row.append(cell);
+        });
+        salesBody.append(row);
+      });
+      $('#reports-supplier-sales-empty').hidden = (data.supplier_sales_trace || []).length !== 0;
     }
 
     function renderBreakdowns(data) {
@@ -206,6 +255,7 @@
         setConclusion(data);
         renderProducts(data);
         renderBatches(data);
+        renderSupplierDetails(data);
         renderBreakdowns(data);
         drawChart(data.by_day || []);
         $('#reports-details-toggle').disabled = false;

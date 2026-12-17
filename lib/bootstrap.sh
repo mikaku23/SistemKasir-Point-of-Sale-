@@ -35,7 +35,7 @@ done
 
 # Load available modules in a deterministic order. Empty scaffold files are
 # skipped so a teammate can implement their module independently.
-for _mini_pos_module in products inventory transactions history reports dashboard; do
+for _mini_pos_module in products suppliers inventory transactions history reports dashboard; do
     _mini_pos_file="$MINI_POS_ROOT/lib/modules/${_mini_pos_module}.sh"
     if [[ -f "$_mini_pos_file" && -s "$_mini_pos_file" ]]; then
         # shellcheck source=/dev/null

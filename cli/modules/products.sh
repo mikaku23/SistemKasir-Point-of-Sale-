@@ -26,6 +26,9 @@ cli_products__render_array() {
     printf '%s\n' '---------------------------------------------------------------------------------------------------------------'
     while IFS=$'\t' read -r id code name price final_price promo stock min_stock active status_label; do
         local status='Soft-delete (0)' promo_label='-'
+        id="$(mini_pos_code_value "$id")"
+        code="$(mini_pos_code_value "$code")"
+        name="$(mini_pos_code_value "$name")"
         # Numeric is_active_flag is the single source of truth. Do not trust a
         # pre-rendered status_label that may be stale or produced by old code.
         case "$status_override" in
@@ -42,7 +45,7 @@ cli_products__render_array() {
         [[ -n "$promo" && "$promo" != null && "$promo" != 0 ]] && promo_label="${promo}%"
         printf '%-5s %-11.11s %-25.25s %15s %15s %8s %8s %-15s %8s\n' \
             "$id" "$code" "$name" "$(mini_pos_format_idr "$price")" "$(mini_pos_format_idr "$final_price")" "$stock" "$min_stock" "$status" "$promo_label"
-    done < <(jq -r '.[] | [(.id|tostring), .product_code, .name, (.original_price // .price|tostring), (.final_price // .price|tostring), (.promo_percent|tostring), (.stock|tostring), (.min_stock|tostring), ((.is_active_flag // .is_active)|tostring),((.status_label // "")|tostring)] | @tsv' <<< "$json")
+    done < <(jq -r '.[] | [((.id // 0)|tostring),(if .product_code == null or .product_code == "" then "0" else (.product_code|tostring) end),(if .name == null or .name == "" then "0" else (.name|tostring) end),(.original_price // .price // 0|tostring),(.final_price // .price // 0|tostring),(.promo_percent // 0|tostring),(.stock // 0|tostring),(.min_stock // 0|tostring),((.is_active_flag // .is_active // 0)|tostring),((.status_label // "")|tostring)] | @tsv' <<< "$json")
     printf '\nTotal: %s barang\n' "$count"
 }
 
@@ -52,9 +55,9 @@ cli_products__show_one() {
     active="$(jq -r 'if ((.is_active_flag // .is_active) == 1 or (.is_active_flag // .is_active) == true or ((.is_active_flag // .is_active)|tostring) == "1") then "Aktif (1)" else "Soft-delete (0)" end' <<< "$json")"
     price="$(jq -r '.original_price // .price // 0' <<< "$json")"
     final="$(jq -r '.final_price // .price // 0' <<< "$json")"
-    printf 'ID           : %s\n' "$(jq -r '.id' <<< "$json")"
-    printf 'Kode Barang  : %s\n' "$(jq -r '.product_code' <<< "$json")"
-    printf 'Nama Barang  : %s\n' "$(jq -r '.name' <<< "$json")"
+    printf 'ID           : %s\n' "$(mini_pos_code_value "$(jq -r '.id // 0' <<< "$json")")"
+    printf 'Kode Barang  : %s\n' "$(mini_pos_code_value "$(jq -r '.product_code // 0' <<< "$json")")"
+    printf 'Nama Barang  : %s\n' "$(mini_pos_code_value "$(jq -r '.name // 0' <<< "$json")")"
     printf 'Harga asli   : %s\n' "$(mini_pos_format_idr "$price")"
     printf 'Harga akhir  : %s\n' "$(mini_pos_format_idr "$final")"
     printf 'Promo        : %s%%\n' "$(jq -r '.promo_percent // 0' <<< "$json")"
@@ -84,15 +87,15 @@ cli_products__list() {
 }
 
 cli_products__create() {
-    local code name price min_stock result
+    local name price min_stock result
     printf '\n========== TAMBAH BARANG =========\n'
-    read -r -p 'Kode barang       : ' code
+    printf 'Kode barang dibuat otomatis oleh sistem dengan format BRG-YY-NNN.\n'
     read -r -p 'Nama barang       : ' name
     read -r -p 'Harga (Rupiah)    : ' price
     read -r -p 'Stok minimum      : ' min_stock
 
-    if result="$(product_create "$code" "$name" "$price" "$min_stock")"; then
-        printf '\nBarang berhasil ditambahkan. Stok awal ditetapkan 0; penambahan stok dilakukan melalui modul Inventory.\n'
+    if result="$(product_create "$name" "$price" "$min_stock")"; then
+        printf '\nBarang berhasil ditambahkan. Kode dibuat otomatis; stok awal ditetapkan 0.\n'
         cli_products__show_one "$result"
     else
         printf 'Tambah barang gagal.\n' >&2
@@ -115,7 +118,7 @@ cli_products__search() {
 }
 
 cli_products__update() {
-    local id current code name price min_stock input updated
+    local id current name price min_stock input updated
     printf '\n========== UBAH DATA BARANG =========\n'
     read -r -p 'ID barang yang akan diubah: ' id
     if ! current="$(product_find --id "$id")"; then
@@ -124,19 +127,14 @@ cli_products__update() {
     fi
     printf '\nData saat ini:\n'
     cli_products__show_one "$current"
-
-    code="$(jq -r '.product_code' <<< "$current")"
     name="$(jq -r '.name' <<< "$current")"
     price="$(jq -r '.price' <<< "$current")"
     min_stock="$(jq -r '.min_stock' <<< "$current")"
-
-    printf '\nTekan Enter jika nilai tidak ingin diubah. Stok tidak diedit di menu ini.\n'
-    read -r -p "Kode barang [$code]: " input; [[ -n "$input" ]] && code="$input"
+    printf '\nKode barang %s dibuat otomatis dan tidak dapat diubah. Tekan Enter untuk mempertahankan nilai saat ini.\n' "$(mini_pos_code_value "$(jq -r '.product_code // 0' <<< "$current")")"
     read -r -p "Nama barang [$name]: " input; [[ -n "$input" ]] && name="$input"
     read -r -p "Harga [$price]: " input; [[ -n "$input" ]] && price="$input"
     read -r -p "Stok minimum [$min_stock]: " input; [[ -n "$input" ]] && min_stock="$input"
-
-    if updated="$(product_update "$id" "$code" "$name" "$price" "$min_stock")"; then
+    if updated="$(product_update "$id" "$name" "$price" "$min_stock")"; then
         printf '\nData barang berhasil diperbarui.\n'
         cli_products__show_one "$updated"
     else

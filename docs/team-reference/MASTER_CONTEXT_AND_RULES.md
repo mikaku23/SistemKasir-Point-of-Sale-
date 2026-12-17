@@ -514,11 +514,11 @@ File:
 - `tests/modules/products.sh`
 
 Kontrak fungsi baseline:
-- `product_create <product_code> <name> <price> <min_stock>` — buat aktif dengan stock awal 0.
+- `product_create <name> <price> <min_stock>` — kode BRG-YY-NNN dibuat otomatis; stock awal 0.
 - `product_list [active|inactive|all] [search] [low_stock:0|1]`
 - `product_find --id <id>`
 - `product_find --search <term> [active|inactive|all]`
-- `product_update <id> <product_code> <name> <price> <min_stock>`
+- `product_update <id> <name> <price> <min_stock> — product_code otomatis dan tidak dapat diedit`
 - `product_delete <id>` — soft delete saja.
 
 Return code baseline:

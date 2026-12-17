@@ -22,6 +22,8 @@
     const targetField = document.querySelector('#inventory-target-field');
     const expiryField = document.querySelector('#inventory-expiry-field');
     const openingCostField = document.querySelector('#inventory-opening-cost-field');
+    const supplierField = document.querySelector('#inventory-supplier-field');
+    const supplierInput = document.querySelector('#inventory-supplier-id');
     const quantityInput = document.querySelector('#inventory-quantity');
     const costInput = document.querySelector('#inventory-unit-cost');
     const targetInput = document.querySelector('#inventory-new-stock');
@@ -53,6 +55,8 @@
       ? 'Belum valuasi' : window.MINIPOS_FORMAT.idr(value);
 
     const formatCount = value => new Intl.NumberFormat('id-ID').format(value);
+    const codeValue = window.MINIPOS_FORMAT.codeValue;
+    const codeLabel = window.MINIPOS_FORMAT.codeLabel;
 
     const addCell = (row, value, className = '') => {
       const cell = document.createElement('td');
@@ -91,9 +95,9 @@
       products.forEach(product => {
         productsById.set(String(product.id), product);
         const row = document.createElement('tr');
-        addCell(row, product.id);
-        addCell(row, product.product_code);
-        addCell(row, product.name);
+        addCell(row, codeValue(product.id));
+        addCell(row, codeValue(product.product_code));
+        addCell(row, codeValue(product.name));
         addCell(row, product.stock, 'numeric');
         addCell(row, product.min_stock, 'numeric');
         addCell(row, product.average_cost === null && BigInt(String(product.stock)) === 0n ? '—' : rupiah(product.average_cost), 'numeric');
@@ -162,13 +166,14 @@
         const row = document.createElement('tr');
         addCell(row, movement.created_at || '—');
         addCell(row, movement.movement_type);
-        addCell(row, `${movement.product_code} — ${movement.product_name}`);
+        addCell(row, codeLabel(movement.product_code, movement.product_name));
         addCell(row, movement.quantity, 'numeric');
         addCell(row, `${movement.stock_before} → ${movement.stock_after}`);
         addCell(row, rupiah(movement.unit_cost_snapshot), 'numeric');
         addCell(row, movement.cost_total === null ? '—' : rupiah(movement.cost_total), 'numeric');
+        addCell(row, codeLabel(movement.supplier_code, movement.supplier_name || 'Supplier tidak tercatat'));
         addCell(row, movement.username || '—');
-        addCell(row, movement.notes || (movement.transaction_id ? `Transaksi #${movement.transaction_id}` : '—'));
+        addCell(row, movement.invoice_number ? codeValue(movement.invoice_number) : (movement.transaction_id ? `ID ${codeValue(movement.transaction_id)}` : '0'));
         historyBody.append(row);
       });
       historyEmpty.hidden = movements.length !== 0;
@@ -189,17 +194,40 @@
       }
     };
 
+    const loadActiveSuppliers = async () => {
+      supplierInput.replaceChildren(new Option('Memuat supplier...', ''));
+      supplierInput.disabled = true;
+      try {
+        const response = await api.apiRequest('suppliers.list', { query: { status: 'active' } });
+        const suppliers = Array.isArray(response.data) ? response.data : [];
+        supplierInput.replaceChildren(new Option('Pilih supplier pemasok', ''));
+        suppliers.forEach(supplier => {
+          const label = `${codeLabel(supplier.supplier_code, supplier.name)}${supplier.phone ? ` · ${supplier.phone}` : ''}`;
+          supplierInput.add(new Option(label, String(supplier.id)));
+        });
+        supplierInput.disabled = suppliers.length === 0;
+        return suppliers.length > 0;
+      } catch (error) {
+        supplierInput.replaceChildren(new Option('Gagal memuat supplier', ''));
+        setMessage(message, error.message || 'Daftar supplier gagal dimuat.', true);
+        return false;
+      }
+    };
+
     const openDialog = (product, mode) => {
       state.mode = mode;
       form.reset();
       form.elements.product_id.value = String(product.id);
-      selectedProduct.textContent = `${product.product_code} — ${product.name} · stok saat ini ${product.stock}`;
+      selectedProduct.textContent = `${codeLabel(product.product_code, product.name)} · stok saat ini ${codeValue(product.stock)}`;
       setMessage(formMessage, '');
       quantityField.hidden = mode === 'adjust';
       costField.hidden = !(mode === 'add' || mode === 'adjust');
       targetField.hidden = mode !== 'adjust';
       expiryField.hidden = !(mode === 'add' || mode === 'adjust' || mode === 'opening');
       openingCostField.hidden = mode !== 'opening';
+      supplierField.hidden = mode !== 'add';
+      supplierInput.disabled = mode !== 'add';
+      supplierInput.required = mode === 'add';
       quantityInput.required = mode !== 'adjust' && mode !== 'opening';
       costInput.required = mode === 'add';
       targetInput.required = mode === 'adjust';
@@ -213,7 +241,7 @@
 
       if (mode === 'add') {
         title.textContent = 'Stok Masuk (IN)';
-        helpText.textContent = 'Setiap penerimaan menjadi batch tersendiri. Nilai batch = jumlah × modal/unit. Penjualan/OUT menggunakan FEFO (expired terdekat lebih dulu).';
+        helpText.textContent = 'Pilih supplier dari data pemasok, lalu masukkan jumlah, modal, dan masa berlaku. Setiap penerimaan membentuk batch yang dapat ditelusuri ke supplier. Penjualan memakai FEFO.';
         document.querySelector('#inventory-dialog-kicker').textContent = 'PURCHASE RECEIPT';
         saveButton.textContent = 'Catat Stok Masuk';
       } else if (mode === 'opening') {
@@ -272,13 +300,15 @@
         return { error: 'Jumlah harus integer positif sampai 4294967295.' };
       }
       if (state.mode === 'add') {
+        const supplierId = integerValue(supplierInput.value);
+        if (supplierId === null || supplierId < 1n || supplierId > BigInt(Number.MAX_SAFE_INTEGER)) return { error: 'Supplier wajib dipilih untuk stok masuk.' };
         const unitCost = integerValue(costInput.value);
         if (unitCost === null || unitCost < 1n || unitCost > BigInt(Number.MAX_SAFE_INTEGER)) {
           return { error: 'Harga modal per unit harus integer Rupiah positif.' };
         }
         return {
           action: 'inventory.add',
-          body: { product_id: Number(productId), quantity: Number(quantity), unit_cost: Number(unitCost), expiry_days: Number(expiryInput.value || 365), notes },
+          body: { product_id: Number(productId), supplier_id: Number(supplierId), quantity: Number(quantity), unit_cost: Number(unitCost), expiry_days: Number(expiryInput.value || 365), notes },
         };
       }
       return { action: 'inventory.issue', body: { product_id: Number(productId), quantity: Number(quantity), notes } };
@@ -310,7 +340,7 @@
     });
     lowStockInput.addEventListener('change', () => void loadInventory());
 
-    tableBody.addEventListener('click', event => {
+    tableBody.addEventListener('click', async event => {
       const button = event.target.closest('button[data-action]');
       if (!button || button.disabled) return;
       const row = button.closest('tr');
@@ -319,6 +349,13 @@
       if (!selected) {
         setMessage(message, 'Data barang tidak ditemukan pada tampilan. Muat ulang daftar stok.', true);
         return;
+      }
+      if (button.dataset.action === 'add') {
+        const hasSuppliers = await loadActiveSuppliers();
+        if (!hasSuppliers) {
+          setMessage(message, 'Belum ada supplier aktif. Tambahkan supplier melalui menu Supplier terlebih dahulu.', true);
+          return;
+        }
       }
       openDialog(selected, button.dataset.action);
     });
@@ -340,7 +377,7 @@
       const product = productsById.get(form.elements.product_id.value);
       const operationLabel = state.mode === 'add' ? 'stok masuk' : state.mode === 'issue' ? 'stok keluar' : state.mode === 'opening' ? 'valuasi saldo awal' : 'penyesuaian stok';
       const amountLabel = state.mode === 'adjust' ? `target stok ${request.body.new_stock}` : state.mode === 'opening' ? 'saldo stok tanpa menambah jumlah' : `${request.body.quantity} unit`;
-      if (!window.confirm(`Konfirmasi ${operationLabel} untuk ${product?.product_code || 'barang'} (${product?.name || ''}) dengan ${amountLabel}?`)) return;
+      if (!window.confirm(`Konfirmasi ${operationLabel} untuk ${codeLabel(product?.product_code, product?.name)} dengan ${amountLabel}?`)) return;
 
       state.busy = true;
       saveButton.disabled = true;

@@ -22,6 +22,8 @@
 
     const state = { products: [], quote: null, quoteVersion: 0, busy: false, promos: [], lastReceipt: null };
     const rupiah = value => window.MINIPOS_FORMAT.idr(value ?? 0);
+    const codeValue = window.MINIPOS_FORMAT.codeValue;
+    const codeLabel = window.MINIPOS_FORMAT.codeLabel;
     const text = (target, value, error = false) => { target.textContent = value; target.style.color = error ? '#b42318' : ''; };
     const safe = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
     const isTrue = value => value === true || Number(value) === 1;
@@ -68,7 +70,7 @@
       state.products.forEach(product => {
         const option = document.createElement('option'); option.value = String(product.id);
         const promo = Number(product.promo_percent || 0);
-        option.textContent = `${product.product_code} — ${product.name} · ${rupiah(product.final_price ?? product.price)}${promo > 0 ? ` (${promo}% promo)` : ''} · stok ${product.stock}`;
+        option.textContent = `${codeLabel(product.product_code, product.name)} · ${rupiah(product.final_price ?? product.price)}${promo > 0 ? ` (${promo}% promo)` : ''} · stok ${product.stock}`;
         option.disabled = Number(product.stock) < 1; select.append(option);
       });
       const info = document.createElement('small'); info.className = 'transaction-row-info'; info.dataset.productInfo = ''; info.textContent = 'Harga akhir dan promo akan dihitung ulang oleh server.';
@@ -126,7 +128,7 @@
         state.products = response.data;
         const select = $('#promo-product'); select.replaceChildren();
         const choose = document.createElement('option'); choose.value = ''; choose.textContent = 'Pilih barang'; select.append(choose);
-        state.products.forEach(product => { const option = document.createElement('option'); option.value = String(product.id); option.textContent = `${product.product_code} — ${product.name}`; select.append(option); });
+        state.products.forEach(product => { const option = document.createElement('option'); option.value = String(product.id); option.textContent = `${codeLabel(product.product_code, product.name)}`; select.append(option); });
         list.replaceChildren(); addRow();
         addButton.disabled = state.products.length === 0;
         if (!state.products.length) { const empty = document.createElement('p'); empty.className='transaction-empty'; empty.textContent='Belum ada barang aktif. Tambahkan barang terlebih dahulu.'; list.append(empty); }
@@ -139,7 +141,7 @@
         const response = await api.apiRequest('tax.current'); const tax = response.data || {};
         const active = isTrue(tax.is_active);
         $('#tax-percent').value = active ? tax.tax_percent : '0';
-        text($('#tax-current-status'), active ? `PPN aktif ${tax.tax_percent}% · pengaturan #${tax.id}. Tarif ini berlaku untuk transaksi baru.` : 'PPN belum aktif. Transaksi baru menggunakan tarif 0%.');
+        text($('#tax-current-status'), active ? `PPN aktif ${tax.tax_percent}% · pengaturan #${codeValue(tax.id)}. Tarif ini berlaku untuk transaksi baru.` : 'PPN belum aktif. Transaksi baru menggunakan tarif 0%.');
       } catch (error) { text($('#tax-current-status'), error.message || 'Gagal memuat PPN.', true); }
     }
 
@@ -241,14 +243,14 @@
       const meta = document.createElement('div');
       meta.className = 'receipt-meta';
       [
-        ['No. Struk', detail.invoice_number],
+        ['No. Struk', codeValue(detail.invoice_number)],
         ['Tanggal', detail.created_at],
         ['Kasir', detail.cashier || 'Admin'],
       ].forEach(([label, value]) => {
         const term = document.createElement('span');
         const content = document.createElement('strong');
         term.textContent = label;
-        content.textContent = String(value ?? '-');
+        content.textContent = label === 'No. Struk' ? codeValue(value) : String(value ?? '—');
         meta.append(term, content);
       });
       receiptContent.append(meta);
@@ -272,7 +274,7 @@
         block.className = 'receipt-item';
         const name = document.createElement('div');
         name.className = 'receipt-item-name';
-        name.textContent = `${item.product_code || '-'}  ${item.name || '-'}`;
+        name.textContent = codeLabel(item.product_code, item.name);
         const line = document.createElement('div');
         line.className = 'receipt-item-line';
         const calculation = document.createElement('span');
@@ -370,13 +372,13 @@
       add('STRUK PEMBAYARAN', { size: 8, bold: true, align: 'center', gap: 3 });
       add('BUKTI TRANSAKSI PENJUALAN', { size: 7.5, align: 'center', gap: 5 });
       rule();
-      pair('No. Struk', detail.invoice_number || '-', { size: 7.5 });
+      pair('No. Struk', codeValue(detail.invoice_number), { size: 7.5 });
       pair('Tanggal', detail.created_at || '-', { size: 7.5 });
       pair('Kasir', detail.cashier || 'Admin', { size: 7.5 });
       rule();
       add('DAFTAR BARANG', { size: 8, bold: true, gap: 4 });
       items.forEach(item => {
-        wrap(`${item.product_code || '-'}  ${item.name || '-'}`, 39)
+        wrap(codeLabel(item.product_code, item.name), 39)
           .forEach((row, index) => add(row, { bold: true, size: 8, gap: index === 0 ? 1.8 : 1.2 }));
         pair(`${Number(item.quantity || 0)} x ${rupiah(item.unit_price)}`, rupiah(item.subtotal), { size: 7.7, gap: 3 });
         const promo = Number(item.promo_percent || 0);
@@ -466,7 +468,7 @@
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = `Struk-${pdfSafe(detail.invoice_number || 'MINI-POS').replace(/[^A-Za-z0-9_-]/g, '-')}.pdf`;
+      anchor.download = `Struk-${pdfSafe(codeValue(detail.invoice_number)).replace(/[^A-Za-z0-9_-]/g, '-')}.pdf`;
       document.body.append(anchor);
       anchor.click();
       anchor.remove();
@@ -507,12 +509,12 @@
       state.busy=true;submitButton.disabled=true;text(message,'Menyimpan transaksi dan mengunci batch stok...');
       try {
         const response=await api.apiRequest('transactions.create',{method:'POST',body:{paid,items:cart.items}}); const sale=response.data;
-        text(message,`Transaksi ${sale.invoice_number} berhasil disimpan. Struk pembayaran siap dicetak.`);
+        text(message,`Transaksi ${codeValue(sale.invoice_number)} berhasil disimpan. Struk pembayaran siap dicetak.`);
         try {
           const detailResponse = await api.apiRequest('history.detail', { query: { id: sale.id } });
           showReceipt(detailResponse.data);
         } catch (receiptError) {
-          text(message,`Transaksi ${sale.invoice_number} sudah berhasil, tetapi detail struk belum dapat dimuat: ${receiptError.message || 'kesalahan API'}. Periksa menu Riwayat Transaksi.`,true);
+          text(message,`Transaksi ${codeValue(sale.invoice_number)} sudah berhasil, tetapi detail struk belum dapat dimuat: ${receiptError.message || 'kesalahan API'}. Periksa menu Riwayat Transaksi.`,true);
         }
         paidInput.value=''; list.replaceChildren(); await Promise.all([loadProducts(),loadPromos()]);
       } catch(error){ text(message,error.message||'Transaksi gagal disimpan. Tidak ada perubahan stok yang seharusnya diterapkan.',true); }

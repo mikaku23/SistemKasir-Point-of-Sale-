@@ -43,3 +43,8 @@ Existing earlier v1 database: back up first, ensure the 20261202 costing/operati
 Application DB user requires `SELECT`, `INSERT`, `UPDATE`, and `CREATE TEMPORARY TABLES` on `mini_pos.*`. Grant permissions to the exact host account returned by `SELECT CURRENT_USER()`; `mini_pos_app@localhost` and `mini_pos_app@127.0.0.1` are distinct. See `docs/DATABASE_PRIVILEGES_FIX.md`. Run schema/migrations using a database administrator, not the restricted application account. Do not use root for ordinary application access.
 
 `lib/core/db.sh` relies on the default backslash SQL escaping mode; do not enable `NO_BACKSLASH_ESCAPES` for the application connection. `db_transaction` executes all DML statements in one connection and commits/rolls back as a unit. Avoid DDL inside those business transactions because DDL may cause implicit commits.
+
+
+## v6.0 automatic identifiers
+
+Kode tampilan Barang, Supplier, Invoice, dan Batch dibuat otomatis dari primary key dan tanggal terkait. Untuk database lama, gunakan `bin/upgrade-db-v6.sh --check` lalu `--apply` bila diperlukan. Helper membuat backup, mengisi `batch_code` dan `checkout_token` bila belum tersedia, memperbarui snapshot kode produk dan referensi invoice yang ditulis di audit movement, lalu memverifikasi constraint unik. Jangan reset database atau mengimpor ulang schema pada instalasi berisi data. Lihat `docs/CODE_FORMATS_V6.md` serta `docs/UBUNTU_UPGRADE_V6.md`.

@@ -1,0 +1,30 @@
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '../..');
+const reportsHtml = fs.readFileSync(path.join(root, 'web/pages/reports.html'), 'utf8');
+const reportsJs = fs.readFileSync(path.join(root, 'web/assets/js/modules/reports.js'), 'utf8');
+const reportsSh = fs.readFileSync(path.join(root, 'lib/modules/reports.sh'), 'utf8');
+const cliReports = fs.readFileSync(path.join(root, 'cli/modules/reports.sh'), 'utf8');
+const supplierHtml = fs.readFileSync(path.join(root, 'web/pages/suppliers.html'), 'utf8');
+function assert(condition, message) {
+  if (!condition) throw new Error(`FAIL: ${message}`);
+  process.stdout.write(`PASS: ${message}\n`);
+}
+assert(reportsHtml.includes('id="reports-supplier-receipts-body"'), 'Report detail includes supplier receipt ledger');
+assert(reportsHtml.includes('id="reports-supplier-sales-body"'), 'Report detail includes supplier provenance for customer invoices');
+assert(reportsHtml.includes('Supplier asal'), 'Batch profitability detail identifies supplier origin');
+assert(reportsHtml.includes('bukan beban HPP') && reportsHtml.includes('Status pelunasan atau utang supplier belum dicatat'), 'Report explains inventory acquisition separately from expenses and supplier settlement');
+assert(reportsJs.includes('function renderSupplierDetails(data)') && reportsJs.includes('renderSupplierDetails(data);'), 'Web report renders supplier receipt and invoice provenance rows');
+assert(reportsJs.includes('allocated_cogs') && reportsJs.includes('allocated_gross_profit'), 'Sales provenance displays allocated HPP and gross profit');
+assert(reportsSh.includes("'supplier_receipts'") && reportsSh.includes("'supplier_sales_trace'"), 'Bash report emits supplier purchase and sales-origin datasets');
+assert(reportsSh.includes('ib.supplier_id IS NOT NULL'), 'Supplier purchase ledger excludes historical batches without a supplier');
+assert(reportsSh.includes('LEFT JOIN suppliers s ON s.id=ib.supplier_id'), 'Supplier identity is joined from the actual inventory batch');
+assert(reportsSh.includes('ROUND(td.unit_price*bd.quantity,0)-bd.cost_total AS allocated_gross_profit'), 'Per-invoice supplier allocation derives profit from its exact batch HPP');
+const operatingStart = reportsSh.indexOf("'operating_result',CASE");
+const inventoryValueStart = reportsSh.indexOf("'current_inventory_value'", operatingStart);
+const operatingSql = reportsSh.slice(operatingStart, inventoryValueStart);
+assert(operatingStart >= 0 && inventoryValueStart > operatingStart && !/stock_in_cost|capital_batch_received|purchase_value/.test(operatingSql), 'Supplier purchases are not double-counted as an immediate operating expense');
+assert(cliReports.includes('RIWAYAT PENERIMAAN BARANG DARI SUPPLIER') && cliReports.includes('ASAL SUPPLIER PADA PENJUALAN (ALOKASI FEFO)') && cliReports.includes('ALOKASI PENJUALAN') && cliReports.includes('Penjualan teralokasi'), 'CLI supplier report details use labelled receipt and FEFO allocation blocks');
+assert(supplierHtml.includes('.suppliers-page .metric-grid + .table-panel { margin-top:30px; }'), 'Supplier summary cards and directory table have a deliberate vertical gutter');
+assert(supplierHtml.includes('margin-top:22px'), 'Supplier page retains spacing on narrow screens');
+console.log('PASS: MINI POS v5.3 supplier accounting/report/UI checks complete.');

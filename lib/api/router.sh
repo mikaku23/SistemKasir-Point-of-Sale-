@@ -124,6 +124,24 @@ api_main() {
         reports.summary)
             [[ "$API_METHOD" == 'GET' ]] || { api_set_error 405 'reports.summary harus GET.'; api_emit; return; }
             if api_require_session; then api_route_reports_summary; fi ;;
+        suppliers.list)
+            [[ "$API_METHOD" == 'GET' ]] || { api_set_error 405 'suppliers.list harus GET.'; api_emit; return; }
+            if api_require_session; then api_route_suppliers_list; fi ;;
+        suppliers.detail)
+            [[ "$API_METHOD" == 'GET' ]] || { api_set_error 405 'suppliers.detail harus GET.'; api_emit; return; }
+            if api_require_session; then api_route_suppliers_detail; fi ;;
+        suppliers.create)
+            [[ "$API_METHOD" == 'POST' ]] || { api_set_error 405 'suppliers.create harus POST.'; api_emit; return; }
+            if api_require_session && api_require_csrf; then api_route_suppliers_create; fi ;;
+        suppliers.update)
+            [[ "$API_METHOD" == 'POST' ]] || { api_set_error 405 'suppliers.update harus POST.'; api_emit; return; }
+            if api_require_session && api_require_csrf; then api_route_suppliers_update; fi ;;
+        suppliers.delete)
+            [[ "$API_METHOD" == 'POST' ]] || { api_set_error 405 'suppliers.delete harus POST.'; api_emit; return; }
+            if api_require_session && api_require_csrf; then api_route_suppliers_delete; fi ;;
+        suppliers.status)
+            [[ "$API_METHOD" == 'POST' ]] || { api_set_error 405 'suppliers.status harus POST.'; api_emit; return; }
+            if api_require_session && api_require_csrf; then api_route_suppliers_status; fi ;;
         inventory.list)
             [[ "$API_METHOD" == 'GET' ]] || { api_set_error 405 'inventory.list harus GET.'; api_emit; return; }
             if api_require_session; then api_route_inventory_list; fi ;;

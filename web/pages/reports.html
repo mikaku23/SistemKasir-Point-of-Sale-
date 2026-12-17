@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f5f7fa"><title>Kesimpulan Keuangan — MINI POS</title>
-  <link rel="stylesheet" href="/assets/css/style.css?v=4.4.0">
-  <script defer src="/assets/js/format.js?v=4.4.0"></script>
-  <script defer src="/assets/js/api.js?v=4.4.0"></script>
-  <script defer src="/assets/js/app.js?v=4.4.0"></script>
-  <script defer src="/assets/js/modules/reports.js?v=4.4.0"></script>
+  <link rel="stylesheet" href="/assets/css/style.css?v=6.1.0">
+  <script defer src="/assets/js/format.js?v=6.1.0"></script>
+  <script defer src="/assets/js/api.js?v=6.1.0"></script>
+  <script defer src="/assets/js/app.js?v=6.1.0"></script>
+  <script defer src="/assets/js/modules/reports.js?v=6.1.0"></script>
 </head>
 <body data-page="reports">
 <div class="app-shell">
@@ -70,7 +70,7 @@
         <article class="metric-card"><span>Total tagihan pelanggan</span><strong data-report="payment_total">—</strong><small>Penjualan bersih + PPN</small></article>
       </section>
       <div class="report-summary-footer">
-        <div><strong>Ingin memeriksa asal setiap angka?</strong><p>Buka rincian untuk melihat batch, jumlah terjual, modal per unit, promo, PPN, OUT, expired, dan rekonsiliasi.</p></div>
+        <div><strong>Ingin memeriksa asal setiap angka?</strong><p>Buka rincian untuk melihat pembelian dari supplier, asal supplier pada transaksi penjualan, batch FEFO, modal per unit, promo, PPN, OUT, expired, dan rekonsiliasi.</p></div>
         <button id="reports-details-toggle" class="button button-primary" type="button" aria-expanded="false" aria-controls="reports-details" disabled> Lihat Detail Laporan </button>
       </div>
     </section>
@@ -103,10 +103,25 @@
 
       <section class="glass-panel report-batch-panel">
         <div class="panel-heading"><div><p class="eyebrow">FEFO / PROFIT PER BATCH</p><h2>Keuntungan dan saldo setiap batch</h2></div><span class="soft-badge">Sumber modal dan HPP aktual</span></div>
-        <p class="notice-note">Untuk setiap batch: keuntungan kotor = hasil penjualan bersih batch (harga akhir snapshot × jumlah yang diambil dari batch) − HPP batch (modal batch × jumlah terjual). Modal awal batch menunjukkan total dana pembelian awal; sisa batch tetap menjadi aset persediaan.</p>
-        <div class="table-wrap"><table class="data-table compact-table report-batch-table"><thead><tr><th>Batch / produk</th><th>Diterima</th><th class="numeric">Qty masuk</th><th class="numeric">Modal/unit</th><th class="numeric">Modal awal batch</th><th class="numeric">Terjual</th><th class="numeric">Harga akhir rata-rata</th><th class="numeric">Penjualan asli</th><th class="numeric">Promo</th><th class="numeric">Penjualan bersih</th><th class="numeric">HPP terjual</th><th class="numeric">Laba kotor batch</th><th class="numeric">OUT / expired / koreksi</th><th class="numeric">Stok tersisa</th><th class="numeric">Nilai stok tersisa</th></tr></thead><tbody id="reports-batches-body"></tbody></table></div>
+        <p class="notice-note">Untuk setiap batch: keuntungan kotor = hasil penjualan bersih batch (harga akhir snapshot × jumlah yang diambil dari batch) − HPP batch (modal batch × jumlah terjual). Supplier menunjukkan asal pembelian batch. Modal awal batch adalah nilai persediaan yang dibeli, bukan beban laba-rugi saat barang diterima.</p>
+        <div class="table-wrap"><table class="data-table compact-table report-batch-table"><thead><tr><th>Batch / produk</th><th>Supplier asal</th><th>Diterima</th><th class="numeric">Qty masuk</th><th class="numeric">Modal/unit</th><th class="numeric">Modal awal batch</th><th class="numeric">Terjual</th><th class="numeric">Harga akhir rata-rata</th><th class="numeric">Penjualan asli</th><th class="numeric">Promo</th><th class="numeric">Penjualan bersih</th><th class="numeric">HPP terjual</th><th class="numeric">Laba kotor batch</th><th class="numeric">OUT / expired / koreksi</th><th class="numeric">Stok tersisa</th><th class="numeric">Nilai stok tersisa</th></tr></thead><tbody id="reports-batches-body"></tbody></table></div>
         <div id="reports-batches-empty" class="empty-state small-empty" hidden>Belum ada batch atau aktivitas persediaan pada periode ini.</div>
         <p id="reports-batch-reconciliation" class="report-reconciliation" role="status" aria-live="polite">Rekonsiliasi alokasi batch akan ditampilkan setelah laporan dihitung.</p>
+      </section>
+
+
+      <section class="glass-panel report-supplier-panel">
+        <div class="panel-heading"><div><p class="eyebrow">PURCHASE / SUPPLIER TRACE</p><h2>Penerimaan barang dari supplier</h2><p class="muted">Daftar penerimaan dari supplier aktif/tercatat dalam periode laporan. Batch historis tanpa supplier tetap terlihat sebagai asal tidak tercatat pada rincian batch.</p></div></div>
+        <p class="notice-note">Nilai pembelian = jumlah diterima × modal per unit. Ini adalah nilai perolehan persediaan, bukan beban HPP atau pengurang laba saat barang masuk. HPP baru diakui ketika batch benar-benar terjual. Status pelunasan atau utang supplier belum dicatat oleh modul ini.</p>
+        <div class="table-wrap"><table class="data-table compact-table report-supplier-table"><thead><tr><th>Tanggal terima</th><th>Supplier</th><th>Batch</th><th>Barang</th><th class="numeric">Qty diterima</th><th class="numeric">Modal / unit</th><th class="numeric">Nilai pembelian</th><th>Expired</th><th>Petugas</th></tr></thead><tbody id="reports-supplier-receipts-body"></tbody></table></div>
+        <div id="reports-supplier-receipts-empty" class="empty-state small-empty" hidden>Tidak ada penerimaan batch pada periode ini.</div>
+      </section>
+
+      <section class="glass-panel report-supplier-panel">
+        <div class="panel-heading"><div><p class="eyebrow">SUPPLIER → SALES TRACE</p><h2>Asal supplier pada transaksi penjualan</h2><p class="muted">Menelusuri supplier dari batch FEFO yang digunakan untuk setiap transaksi pelanggan.</p></div></div>
+        <p class="notice-note">Satu transaksi dapat mengambil barang dari beberapa batch dan supplier. Karena itu, supplier ditampilkan per alokasi batch, bukan dipaksakan menjadi satu supplier untuk seluruh transaksi. Baris ini adalah penelusuran asal HPP, bukan pembelian baru.</p>
+        <div class="table-wrap"><table class="data-table compact-table report-supplier-table"><thead><tr><th>Invoice</th><th>Waktu jual</th><th>Supplier asal</th><th>Barang / batch</th><th class="numeric">Qty dari batch</th><th class="numeric">Harga jual / unit</th><th class="numeric">Penjualan alokasi</th><th class="numeric">Modal / unit</th><th class="numeric">HPP alokasi</th><th class="numeric">Laba kotor alokasi</th></tr></thead><tbody id="reports-supplier-sales-body"></tbody></table></div>
+        <div id="reports-supplier-sales-empty" class="empty-state small-empty" hidden>Belum ada alokasi batch supplier yang terhubung ke transaksi penjualan pada periode ini.</div>
       </section>
 
       <section class="report-layout">

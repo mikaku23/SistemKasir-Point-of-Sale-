@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Manajemen Barang — MINI POS</title>
-  <link rel="stylesheet" href="/assets/css/style.css?v=4.4.0">
-  <script defer src="/assets/js/format.js?v=4.4.0"></script>
-  <script defer src="/assets/js/api.js?v=4.4.0"></script>
-  <script defer src="/assets/js/app.js?v=4.4.0"></script>
-  <script defer src="/assets/js/modules/products.js?v=4.4.0"></script>
+  <link rel="stylesheet" href="/assets/css/style.css?v=6.1.0">
+  <script defer src="/assets/js/format.js?v=6.1.0"></script>
+  <script defer src="/assets/js/api.js?v=6.1.0"></script>
+  <script defer src="/assets/js/app.js?v=6.1.0"></script>
+  <script defer src="/assets/js/modules/products.js?v=6.1.0"></script>
   <style>
     .products-page .panel { margin-top: 0; }
     .products-toolbar { display:grid; grid-template-columns:minmax(220px,1.5fr) minmax(140px,.7fr) auto auto; gap:12px; align-items:end; margin-bottom:18px; }
@@ -89,8 +89,8 @@
     <form id="product-form" class="stack">
       <div><p class="eyebrow">PRODUCT DATA</p><h2 id="product-dialog-title">Tambah Barang</h2></div>
       <input name="id" type="hidden">
-      <label for="product-code">Kode barang
-        <input id="product-code" name="product_code" type="text" maxlength="40" autocomplete="off" required>
+      <label for="product-code">Kode barang (otomatis)
+        <input id="product-code" name="product_code" type="text" maxlength="40" readonly aria-readonly="true" placeholder="Dibuat otomatis saat disimpan">
       </label>
       <label for="product-name">Nama barang
         <input id="product-name" name="name" type="text" maxlength="120" autocomplete="off" required>
@@ -101,7 +101,7 @@
       <label for="product-min-stock">Batas stok minimum
         <input id="product-min-stock" name="min_stock" type="number" min="0" max="4294967295" step="1" inputmode="numeric" required>
       </label>
-      <p class="products-help">Stok awal barang baru selalu 0. Perubahan jumlah stok hanya melalui modul Pengelolaan Stok atau transaksi penjualan.</p>
+      <p class="products-help">Kode dibuat otomatis berdasarkan tahun dan ID barang. Kode tidak dapat diedit. Stok awal barang baru selalu 0. Perubahan jumlah stok hanya melalui modul Pengelolaan Stok atau transaksi penjualan.</p>
       <p id="product-form-message" class="form-message" role="alert" aria-live="assertive"></p>
       <div class="products-dialog-actions">
         <button id="product-cancel" class="button button-quiet" type="button">Batal</button>

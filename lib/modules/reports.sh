@@ -108,7 +108,8 @@ reports_summary() {
         GROUP BY td.product_name_snapshot ORDER BY quantity DESC,revenue DESC LIMIT 5
       ) x),JSON_ARRAY()),
       'batch_profitability',COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
-        'batch_id',x.batch_id,'product_id',x.product_id,'product_code',x.product_code,'product_name',x.product_name,
+        'batch_id',x.batch_id,'batch_code',x.batch_code,'product_id',x.product_id,'product_code',x.product_code,'product_name',x.product_name,
+        'supplier_id',x.supplier_id,'supplier_code',x.supplier_code,'supplier_name',x.supplier_name,
         'received_at',x.received_at,'expires_on',x.expires_on,'quantity_received',x.quantity_received,'unit_cost',CAST(x.unit_cost AS CHAR),'initial_batch_value',x.initial_batch_value,
         'sold_quantity',x.sold_quantity,'sales_original',x.sales_original,'sales_revenue',x.sales_revenue,'promo_discount',x.promo_discount,
         'sales_cogs',x.sales_cogs,'gross_profit',x.gross_profit,'profit_margin_percent',x.profit_margin_percent,'average_final_unit_price',x.average_final_unit_price,
@@ -117,8 +118,9 @@ reports_summary() {
         'adjustment_down_quantity',x.adjustment_down_quantity,'adjustment_down_cost',x.adjustment_down_cost,
         'remaining_quantity',x.remaining_quantity,'remaining_value',x.remaining_value
       )) FROM (
-        SELECT b.id AS batch_id,p.id AS product_id,p.product_code,p.name AS product_name,b.received_at,b.expires_on,
-          b.quantity_received,b.unit_cost,ROUND(b.quantity_received*b.unit_cost,0) AS initial_batch_value,
+        SELECT b.id AS batch_id,b.batch_code,p.id AS product_id,p.product_code,p.name AS product_name,
+          b.supplier_id,COALESCE(s.supplier_code,'') AS supplier_code,COALESCE(s.name,'Supplier tidak tercatat') AS supplier_name,
+          b.received_at,b.expires_on,b.quantity_received,b.unit_cost,ROUND(b.quantity_received*b.unit_cost,0) AS initial_batch_value,
           COALESCE(sa.sold_quantity,0) AS sold_quantity,COALESCE(sa.sales_original,0) AS sales_original,
           COALESCE(sa.sales_revenue,0) AS sales_revenue,COALESCE(sa.promo_discount,0) AS promo_discount,
           COALESCE(sa.sales_cogs,0) AS sales_cogs,COALESCE(sa.sales_revenue,0)-COALESCE(sa.sales_cogs,0) AS gross_profit,
@@ -129,6 +131,7 @@ reports_summary() {
           COALESCE(nx.adjustment_down_quantity,0) AS adjustment_down_quantity,COALESCE(nx.adjustment_down_cost,0) AS adjustment_down_cost,
           CASE WHEN b.expires_on IS NOT NULL AND b.expires_on<CURDATE() THEN 0 ELSE b.quantity_remaining END AS remaining_quantity,CASE WHEN b.expires_on IS NOT NULL AND b.expires_on<CURDATE() THEN 0 ELSE ROUND(b.quantity_remaining*b.unit_cost,0) END AS remaining_value
         FROM inventory_batches b JOIN products p ON p.id=b.product_id
+        LEFT JOIN suppliers s ON s.id=b.supplier_id
         LEFT JOIN (
           SELECT bd.batch_id,SUM(bd.quantity) AS sold_quantity,
             SUM(bd.quantity*td.original_unit_price) AS sales_original,
@@ -159,6 +162,48 @@ reports_summary() {
           OR (b.received_at >= '${from} 00:00:00' AND b.received_at < DATE_ADD('${to}',INTERVAL 1 DAY))
           OR COALESCE(sa.sold_quantity,0)>0 OR COALESCE(nx.manual_out_quantity,0)>0
           OR COALESCE(nx.expired_quantity,0)>0 OR COALESCE(nx.adjustment_down_quantity,0)>0
+      ) x),JSON_ARRAY()),
+      'supplier_receipts',COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
+        'batch_id',x.batch_id,'batch_code',x.batch_code,'supplier_id',x.supplier_id,'supplier_code',x.supplier_code,'supplier_name',x.supplier_name,
+        'product_code',x.product_code,'product_name',x.product_name,'received_at',x.received_at,'expires_on',x.expires_on,
+        'quantity_received',x.quantity_received,'unit_cost',x.unit_cost,'purchase_value',x.purchase_value,'received_by',x.received_by
+      )) FROM (
+        SELECT ib.id AS batch_id,ib.batch_code,ib.supplier_id,COALESCE(s.supplier_code,'') AS supplier_code,
+          COALESCE(s.name,'Supplier tidak tercatat (batch historis)') AS supplier_name,
+          p.product_code,p.name AS product_name,DATE_FORMAT(ib.received_at,'%Y-%m-%d %H:%i:%s') AS received_at,
+          ib.expires_on,ib.quantity_received,CAST(ib.unit_cost AS CHAR) AS unit_cost,
+          ROUND(ib.quantity_received*ib.unit_cost,0) AS purchase_value,COALESCE(u.username,'—') AS received_by
+        FROM inventory_batches ib
+        JOIN products p ON p.id=ib.product_id
+        LEFT JOIN suppliers s ON s.id=ib.supplier_id
+        LEFT JOIN users u ON u.id=ib.received_by
+        WHERE ib.supplier_id IS NOT NULL
+          AND ib.received_at >= '${from} 00:00:00' AND ib.received_at < DATE_ADD('${to}',INTERVAL 1 DAY)
+        ORDER BY ib.received_at DESC,ib.id DESC
+      ) x),JSON_ARRAY()),
+      'supplier_sales_trace',COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
+        'transaction_id',x.transaction_id,'invoice_number',x.invoice_number,'sold_at',x.sold_at,
+        'supplier_id',x.supplier_id,'supplier_code',x.supplier_code,'supplier_name',x.supplier_name,
+        'batch_id',x.batch_id,'batch_code',x.batch_code,'product_code',x.product_code,'product_name',x.product_name,
+        'quantity',x.quantity,'sales_unit_price',x.sales_unit_price,'allocated_revenue',x.allocated_revenue,
+        'unit_cost',x.unit_cost,'allocated_cogs',x.allocated_cogs,'allocated_gross_profit',x.allocated_gross_profit
+      )) FROM (
+        SELECT tx.id AS transaction_id,tx.invoice_number,DATE_FORMAT(tx.created_at,'%Y-%m-%d %H:%i:%s') AS sold_at,
+          ib.supplier_id,COALESCE(s.supplier_code,'') AS supplier_code,
+          COALESCE(s.name,'Supplier tidak tercatat (batch historis)') AS supplier_name,
+          ib.id AS batch_id,ib.batch_code,p.product_code,p.name AS product_name,bd.quantity,
+          td.unit_price AS sales_unit_price,ROUND(td.unit_price*bd.quantity,0) AS allocated_revenue,
+          CAST(bd.unit_cost_snapshot AS CHAR) AS unit_cost,bd.cost_total AS allocated_cogs,
+          ROUND(td.unit_price*bd.quantity,0)-bd.cost_total AS allocated_gross_profit
+        FROM transactions tx
+        JOIN stock_movements sm ON sm.transaction_id=tx.id AND sm.movement_type='SALE'
+        JOIN stock_movement_batch_details bd ON bd.movement_id=sm.id
+        JOIN inventory_batches ib ON ib.id=bd.batch_id
+        JOIN products p ON p.id=sm.product_id
+        JOIN transaction_details td ON td.transaction_id=tx.id AND td.product_id=sm.product_id
+        LEFT JOIN suppliers s ON s.id=ib.supplier_id
+        WHERE tx.created_at >= '${from} 00:00:00' AND tx.created_at < DATE_ADD('${to}',INTERVAL 1 DAY)
+        ORDER BY tx.created_at DESC,tx.id DESC,ib.id DESC
       ) x),JSON_ARRAY()),
       'by_day',COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT('date',x.report_date,'transactions',x.transaction_count,'revenue',x.revenue,'tax',x.tax_amount)) FROM (
         SELECT DATE(tx.created_at) AS report_date,COUNT(*) AS transaction_count,SUM(tx.subtotal) AS revenue,SUM(tx.tax_amount) AS tax_amount
