@@ -8,7 +8,7 @@ TARGET_INPUT="${1:-}"
 
 usage() {
     echo "Usage: bash bin/install-ubuntu-source.sh /home/USER/SistemKasir-Point-of-Sale"
-    echo 'Run this script from an extracted MINI_POS_v6.1_UBUNTU_FINAL package.'
+    echo 'Run this script from an extracted MINI_POS_v6.4_UBUNTU_FINAL package.'
 }
 
 if [[ -z "$TARGET_INPUT" ]]; then
@@ -27,7 +27,7 @@ if [[ "$TARGET_DIR" == "$SOURCE_DIR" ]]; then
 fi
 if [[ ! -f "$TARGET_DIR/config/database.conf" ]]; then
     echo "ERROR: $TARGET_DIR/config/database.conf tidak ditemukan." >&2
-    echo 'Pulihkan config/database.conf dari backup lama sebelum memasang source v6.1.0.' >&2
+    echo 'Pulihkan config/database.conf dari backup lama sebelum memasang source v6.4.0.' >&2
     exit 1
 fi
 
@@ -36,7 +36,7 @@ BACKUP_DIR="${HOME}/mini-pos-backups"
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
 STAMP="$(date +%Y%m%d_%H%M%S)"
-SOURCE_BACKUP="$BACKUP_DIR/source_before_v6_1_${STAMP}.tar.gz"
+SOURCE_BACKUP="$BACKUP_DIR/source_before_v6_4_${STAMP}.tar.gz"
 
 echo "Membuat backup source lama: $SOURCE_BACKUP"
 tar --exclude='./.git' -czf "$SOURCE_BACKUP" -C "$TARGET_DIR" .
@@ -58,7 +58,7 @@ chmod +x "$TARGET_DIR/bin/pos.sh" "$TARGET_DIR/bin/setup.sh" \
     "$TARGET_DIR/bin/install-ubuntu-source.sh" "$TARGET_DIR/bin/deploy-web-ubuntu.sh" "$TARGET_DIR/cgi-bin/api.cgi"
 
 echo
-echo 'SOURCE v6.1.0 BERHASIL DIPASANG.'
+echo 'SOURCE v6.4.0 BERHASIL DIPASANG.'
 echo "Folder proyek : $TARGET_DIR"
 echo "Backup source : $SOURCE_BACKUP"
 echo 'config/database.conf, storage/sessions, dan .git dipertahankan.'
@@ -67,5 +67,5 @@ echo 'Langkah berikutnya:'
 echo "  cd '$TARGET_DIR'"
 echo '  bash tests/smoke.sh'
 echo '  bash bin/deploy-web-ubuntu.sh /var/www/mini-pos'
-echo 'Database: v6.1 tidak mengubah schema. Database v6.0 yang sudah diverifikasi tidak perlu migrasi ulang.'
+echo 'Database: v6.4 tidak mengubah schema. Database v6.0/v6.1 yang sudah diverifikasi tidak perlu migrasi ulang.'
 echo 'Jika database belum pernah dimigrasikan ke format kode v6.0, baca docs/UBUNTU_UPGRADE_V6.md dan jalankan helper hanya bila --check menyatakan perlu.'

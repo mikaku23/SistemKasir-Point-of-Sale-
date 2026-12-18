@@ -156,7 +156,7 @@ transaction_calculate_total() {
 
 transaction_create() {
     (( $# >= 3 )) || { transaction__error 'transaction_create <admin_id> <dibayar> <product_id:jumlah> [...]'; return 1; }
-    local actor paid cart_sql quote total ready checkout_token escaped_checkout_token sql result
+    local actor paid cart_sql quote total ready checkout_token escaped_checkout_token sql result latest_quote latest_ready latest_total
     actor="$(transaction__uint "$1" 18446744073709551615)" || return 1; [[ "$actor" != 0 ]] || return 1
     paid="$(transaction__uint "$2" "$TRANSACTION_MAX_SAFE_MONEY")" || { transaction__error 'Pembayaran harus Rupiah bulat.'; return 1; }
     shift 2; transaction__normalize_cart "$@" || return 1
@@ -166,7 +166,7 @@ transaction_create() {
     ready="$(jq -r '.is_ready' <<< "$quote")"; total="$(jq -r '.total' <<< "$quote")"
     [[ "$ready" == true || "$ready" == 1 ]] || { transaction__error 'Keranjang belum siap: periksa barang, stok batch aktif, expired dan modal batch.'; return 3; }
     total="$(transaction__uint "$total" "$TRANSACTION_MAX_SAFE_MONEY")" || return 3
-    (( paid >= total )) || { transaction__error "Pembayaran kurang. Total yang harus dibayar Rp${total}."; return 3; }
+    (( paid >= total )) || { transaction__error "Pembayaran kurang. Total yang harus dibayar Rp${total}."; return 5; }
     checkout_token="$(transaction__make_checkout_token)" || { transaction__error 'gagal membuat token checkout yang aman.'; return 2; }; escaped_checkout_token="$(db_escape "$checkout_token")"
     sql="/* transaction_create_fefo_ppn_promo */
 CREATE TEMPORARY TABLE _mp_cart ENGINE=InnoDB AS ${cart_sql};
@@ -250,7 +250,21 @@ SELECT JSON_OBJECT('ok',IF(@mp_ready=1,TRUE,FALSE),'id',IF(@mp_ready=1,@mp_trans
             transaction__error 'Transaksi gagal di database; invoice tidak ditemukan setelah pemeriksaan. Tidak ada transaksi yang terkonfirmasi.'
             return 2
         fi
-        transaction__error 'Transaksi tidak dibuat: stok batch berubah/tidak cukup, barang nonaktif, HPP tidak tersedia, atau pembayaran tidak cukup.'
+        # The authoritative transaction SQL re-checks payment after it has
+        # recomputed totals. If tax/promo/price changed between the first quote
+        # and the atomic write, return a distinct code so the CLI can request
+        # another payment amount without confusing this with a stock/HPP error.
+        latest_quote="$(transaction_calculate_total "${TRANSACTION_CART[@]}")" || {
+            transaction__error 'Transaksi tidak dibuat dan total terbaru tidak dapat diverifikasi.'
+            return 3
+        }
+        latest_ready="$(jq -r '.is_ready' <<< "$latest_quote")"
+        latest_total="$(transaction__uint "$(jq -r '.total // 0' <<< "$latest_quote")" "$TRANSACTION_MAX_SAFE_MONEY")" || return 3
+        if [[ "$latest_ready" == true || "$latest_ready" == 1 ]] && (( paid < latest_total )); then
+            transaction__error "Pembayaran kurang setelah total diperbarui. Total yang harus dibayar Rp${latest_total}."
+            return 5
+        fi
+        transaction__error 'Transaksi tidak dibuat: stok batch berubah/tidak cukup, barang nonaktif, atau HPP tidak tersedia.'
         return 3
     fi
     printf '%s\n' "$verified"

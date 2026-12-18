@@ -117,51 +117,268 @@ cli_transactions__print_receipt() {
 }
 
 cli_transactions__sale() {
-    local product_id quantity paid quote result ready total
+    local product_id quantity paid paid_input quote result ready total
+    local pid pcode pname original final promo qty
+    local products_json fresh_products_json selected_product available_stock_raw available_stock
+    local active_count sellable_count hidden_count
+    local quantity_attempt max_quantity_attempts=3 quantity_ok duplicate cart_item cart_product_id
+    local payment_attempt=0 max_payment_attempts=3 shortfall transaction_id detail create_rc
+    local latest_quote latest_ready latest_total
     local -a cart=()
+
     printf '\n=========================================\n'
     printf '             TRANSAKSI BARU\n'
     printf '=========================================\n'
-    printf 'Daftar barang aktif (harga asli -> harga akhir, stok tersedia):\n'
-    if ! product_list active | jq -r '.[] | [((.id // 0)|tostring),(if .product_code == null or .product_code == "" then "0" else (.product_code|tostring) end),(if .name == null or .name == "" then "0" else (.name|tostring) end),(.price // 0|tostring),((.final_price // .price // 0)|tostring),((.promo_percent // 0)|tostring),(.stock // 0|tostring)] | @tsv' | while IFS=$'\t' read -r pid pcode pname original final promo qty; do printf 'ID %s | %s | %s | %s -> %s | Promo %s%% | Stok %s\n' "$pid" "$pcode" "$pname" "$(mini_pos_format_idr "$original")" "$(mini_pos_format_idr "$final")" "$promo" "$qty"; done; then
-        printf 'Gagal memuat barang.\n' >&2; return 1
+
+    # Show only products that currently have stock. Zero-stock products remain
+    # available in Product Management, but should not clutter the cashier list.
+    if ! products_json="$(product_list active)"; then
+        printf 'Gagal memuat barang. Periksa koneksi database.\n' >&2
+        return 1
     fi
+    active_count="$(jq 'length' <<< "$products_json")" || return 1
+    sellable_count="$(jq '[.[] | select(((.stock // 0)|tonumber? // 0) > 0)] | length' <<< "$products_json")" || return 1
+    hidden_count=$((active_count - sellable_count))
+
+    printf 'DAFTAR BARANG SIAP DIJUAL (stok tersedia > 0)\n'
+    printf '%-5s %-14s %-25s %14s %14s %8s\n' 'ID' 'KODE' 'NAMA BARANG' 'HARGA ASLI' 'HARGA AKHIR' 'STOK'
+    printf '%s\n' '-----------------------------------------------------------------------------------------------'
+    if (( sellable_count == 0 )); then
+        printf 'Belum ada barang aktif dengan stok tersedia.\n'
+        printf 'Silakan lakukan Stok Masuk (IN) melalui menu Pengelolaan Stok.\n'
+        return 0
+    fi
+    while IFS=$'\t' read -r pid pcode pname original final promo qty; do
+        printf '%-5s %-14.14s %-25.25s %14s %14s %8s' \
+            "$pid" "$pcode" "$pname" \
+            "$(mini_pos_format_idr "$original")" \
+            "$(mini_pos_format_idr "$final")" "$qty"
+        [[ "${promo:-0}" != 0 && "${promo:-0}" != 0.00 ]] && printf '  Promo %s%%' "$promo"
+        printf '\n'
+    done < <(
+        jq -r '.[] | select(((.stock // 0)|tonumber? // 0) > 0) |
+          [((.id // 0)|tostring),
+           (if .product_code == null or .product_code == "" then "0" else (.product_code|tostring) end),
+           (if .name == null or .name == "" then "0" else (.name|tostring) end),
+           (.price // 0|tostring),
+           ((.final_price // .price // 0)|tostring),
+           ((.promo_percent // 0)|tostring),
+           (.stock // 0|tostring)] | @tsv' <<< "$products_json"
+    )
+    (( hidden_count > 0 )) && printf '\nInfo: %s barang aktif dengan stok 0 tidak ditampilkan.\n' "$hidden_count"
+
     printf '\nMasukkan ID dan jumlah. Tekan Enter pada ID untuk menghitung keranjang.\n'
     while :; do
         read -r -p 'ID barang: ' product_id
         [[ -n "$product_id" ]] || break
-        read -r -p 'Jumlah: ' quantity
-        [[ "$product_id" =~ ^[0-9]+$ && "$quantity" =~ ^[0-9]+$ && "$quantity" -gt 0 ]] || { printf 'ID/jumlah tidak valid.\n' >&2; continue; }
+
+        if [[ ! "$product_id" =~ ^[0-9]+$ ]]; then
+            printf 'ID barang harus berupa bilangan bulat positif.\n' >&2
+            continue
+        fi
+        product_id="$(transaction__uint "$product_id" 18446744073709551615)" || {
+            printf 'ID barang tidak valid atau di luar batas.\n' >&2
+            continue
+        }
+        if [[ "$product_id" == 0 ]]; then
+            printf 'ID barang harus lebih besar dari nol.\n' >&2
+            continue
+        fi
+
+        duplicate=0
+        for cart_item in "${cart[@]}"; do
+            cart_product_id="${cart_item%%:*}"
+            if [[ "$cart_product_id" == "$product_id" ]]; then
+                duplicate=1
+                break
+            fi
+        done
+        if (( duplicate )); then
+            printf 'Barang ID %s sudah ada di keranjang. Masukkan setiap barang satu kali saja.\n' "$product_id" >&2
+            continue
+        fi
+
+        # Refresh stock after the cashier selects the product, so the quantity
+        # prompt uses current stock rather than only the opening table snapshot.
+        if ! fresh_products_json="$(product_list active)"; then
+            printf 'Stok barang tidak dapat diverifikasi. Transaksi dihentikan.\n' >&2
+            return 1
+        fi
+        selected_product="$(jq -c --arg id "$product_id" '[.[] | select((.id|tostring) == $id)] | .[0] // empty' <<< "$fresh_products_json")" || return 1
+        if [[ -z "$selected_product" ]]; then
+            printf 'Barang ID %s tidak ditemukan atau sudah tidak aktif. Pilih ID barang lain.\n' "$product_id" >&2
+            continue
+        fi
+        available_stock_raw="$(jq -r '(.stock // 0) | tostring' <<< "$selected_product")" || return 1
+        available_stock="$(transaction__uint "$available_stock_raw" 4294967295)" || {
+            printf 'Data stok barang tidak valid. Transaksi dihentikan.\n' >&2
+            return 1
+        }
+        if (( available_stock == 0 )); then
+            printf 'Stok barang ID %s sudah habis. Pilih barang lain.\n' "$product_id" >&2
+            continue
+        fi
+
+        quantity_attempt=0
+        quantity_ok=0
+        while (( quantity_attempt < max_quantity_attempts )); do
+            read -r -p 'Jumlah: ' quantity
+            if [[ -z "$quantity" ]]; then
+                printf '\nInput jumlah dibatalkan. Transaksi dihentikan; keranjang tidak disimpan dan stok tidak berubah.\n'
+                return 0
+            fi
+            ((quantity_attempt += 1))
+
+            if [[ ! "$quantity" =~ ^[0-9]+$ ]]; then
+                printf 'Jumlah harus berupa bilangan bulat positif. Percobaan gagal %s/%s.\n' \
+                    "$quantity_attempt" "$max_quantity_attempts" >&2
+            elif ! quantity="$(transaction__uint "$quantity" 4294967295)"; then
+                printf 'Jumlah tidak valid atau di luar batas. Percobaan gagal %s/%s.\n' \
+                    "$quantity_attempt" "$max_quantity_attempts" >&2
+            elif (( quantity == 0 )); then
+                printf 'Jumlah harus lebih besar dari nol. Percobaan gagal %s/%s.\n' \
+                    "$quantity_attempt" "$max_quantity_attempts" >&2
+            elif (( quantity > available_stock )); then
+                printf 'Stok tidak cukup. Tersedia %s unit. Percobaan gagal %s/%s.\n' \
+                    "$available_stock" "$quantity_attempt" "$max_quantity_attempts" >&2
+            else
+                quantity_ok=1
+                break
+            fi
+
+            if (( quantity_attempt < max_quantity_attempts )); then
+                printf 'Masukkan jumlah maksimal %s unit.\n' "$available_stock"
+            fi
+        done
+
+        if (( ! quantity_ok )); then
+            printf '\nBatas %s percobaan tercapai. Transaksi dibatalkan; keranjang tidak disimpan dan stok tidak berubah.\n' \
+                "$max_quantity_attempts" >&2
+            return 0
+        fi
+
         cart+=("${product_id}:${quantity}")
     done
+
     (( ${#cart[@]} > 0 )) || { printf 'Keranjang kosong; tidak ada transaksi dibuat.\n'; return 0; }
-    if ! quote="$(transaction_calculate_total "${cart[@]}")"; then printf 'Tidak dapat menghitung keranjang.\n' >&2; return 1; fi
+    if ! quote="$(transaction_calculate_total "${cart[@]}")"; then
+        printf 'Tidak dapat menghitung keranjang.\n' >&2
+        return 1
+    fi
+
     printf '\nRINCIAN KERANJANG\n'
-    while IFS=$'\t' read -r name qty original promo final subtotal; do printf -- '- %s x%s | Asli %s | Promo %s%% | Harga akhir %s | Subtotal %s\n' "$name" "$qty" "$(mini_pos_format_idr "$original")" "$promo" "$(mini_pos_format_idr "$final")" "$(mini_pos_format_idr "$subtotal")"; done < <(jq -r '.items[] | [(.name|tostring),(.quantity|tostring),(.original_price|tostring),((.promo_percent // 0)|tostring),(.final_price|tostring),(.subtotal|tostring)] | @tsv' <<< "$quote")
+    while IFS=$'\t' read -r name qty original promo final subtotal; do
+        printf -- '- %s x%s | Asli %s | Promo %s%% | Harga akhir %s | Subtotal %s\n' \
+            "$name" "$qty" "$(mini_pos_format_idr "$original")" "$promo" \
+            "$(mini_pos_format_idr "$final")" "$(mini_pos_format_idr "$subtotal")"
+    done < <(jq -r '.items[] | [(.name|tostring),(.quantity|tostring),(.original_price|tostring),((.promo_percent // 0)|tostring),(.final_price|tostring),(.subtotal|tostring)] | @tsv' <<< "$quote")
+
     printf '\nSubtotal setelah promo : %s\n' "$(mini_pos_format_idr "$(jq -r '.subtotal' <<< "$quote")")"
     printf 'Total potongan promo   : %s\n' "$(mini_pos_format_idr "$(jq -r '.discount_total' <<< "$quote")")"
     printf 'PPN                    : %s%% (%s)\n' "$(jq -r '.tax_percent' <<< "$quote")" "$(mini_pos_format_idr "$(jq -r '.tax_amount' <<< "$quote")")"
     printf 'TOTAL DIBAYAR          : %s\n' "$(mini_pos_format_idr "$(jq -r '.total' <<< "$quote")")"
-    ready="$(jq -r '.is_ready' <<< "$quote")"; total="$(jq -r '.total' <<< "$quote")"
+
+    ready="$(jq -r '.is_ready' <<< "$quote")"
+    total="$(transaction__uint "$(jq -r '.total // 0' <<< "$quote")" "$TRANSACTION_MAX_SAFE_MONEY")" || {
+        printf 'Total transaksi tidak valid. Checkout dibatalkan.\n' >&2
+        return 1
+    }
     if [[ "$ready" != true && "$ready" != 1 ]]; then
         printf '\nKeranjang belum siap. Barang: %s/%s | stok cukup: %s | batch bermodal: %s.\n' \
-          "$(jq -r '.items_found' <<< "$quote")" "$(jq -r '.items_requested' <<< "$quote")" "$(jq -r '.items_in_stock' <<< "$quote")" "$(jq -r '.items_costed' <<< "$quote")"
-        printf 'Periksa ketersediaan batch aktif dan modal stok.\n' >&2; return 3
+            "$(jq -r '.items_found' <<< "$quote")" "$(jq -r '.items_requested' <<< "$quote")" \
+            "$(jq -r '.items_in_stock' <<< "$quote")" "$(jq -r '.items_costed' <<< "$quote")"
+        printf 'Periksa ketersediaan batch aktif, tanggal kedaluwarsa, dan modal batch.\n' >&2
+        return 3
     fi
-    read -r -p 'Uang diterima (Rupiah): ' paid
-    if result="$(transaction_create "$CLI_USER_ID" "$paid" "${cart[@]}")"; then
-        local transaction_id detail
-        transaction_id="$(jq -r '.id' <<< "$result")"
-        if detail="$(transaction_get_detail "$transaction_id")"; then
-            cli_transactions__print_receipt "$detail"
-        else
-            printf '\nTransaksi tersimpan dengan invoice %s, tetapi detail struk gagal dimuat. Gunakan menu Riwayat Transaksi.\n' "$(mini_pos_code_value "$(jq -r '.invoice_number // 0' <<< "$result")")" >&2
-            printf 'TOTAL: %s | DIBAYAR: %s | KEMBALIAN: %s\n' \
-              "$(mini_pos_format_idr "$(jq -r '.total' <<< "$result")")" \
-              "$(mini_pos_format_idr "$(jq -r '.paid' <<< "$result")")" \
-              "$(mini_pos_format_idr "$(jq -r '.change_amount' <<< "$result")")"
+
+    # Keep the payment interaction compact: ask for money immediately after
+    # the total. Only show a warning when the input is invalid or insufficient.
+    while (( payment_attempt < max_payment_attempts )); do
+        ((payment_attempt += 1))
+        paid_input=''
+        printf 'Uang diterima (Rupiah): '
+        read -r paid_input
+
+        if [[ -z "$paid_input" ]]; then
+            printf '\nPembayaran dibatalkan oleh pengguna. Keranjang tidak disimpan dan stok tidak berubah.\n'
+            return 0
         fi
-    else printf 'Transaksi gagal disimpan. Tidak ada stok yang dikurangi.\n' >&2; return 1; fi
+
+        if ! paid="$(transaction__uint "$paid_input" "$TRANSACTION_MAX_SAFE_MONEY")"; then
+            printf 'Nominal tidak valid. Percobaan gagal %s/%s.\n' \
+                "$payment_attempt" "$max_payment_attempts" >&2
+            if (( payment_attempt >= max_payment_attempts )); then
+                printf 'Pembayaran gagal setelah %s percobaan. Transaksi dibatalkan; stok tidak berubah.\n' \
+                    "$max_payment_attempts" >&2
+                return 0
+            fi
+            continue
+        fi
+
+        if (( paid < total )); then
+            shortfall=$((total - paid))
+            printf 'Pembayaran kurang %s. Percobaan gagal %s/%s.\n' \
+                "$(mini_pos_format_idr "$shortfall")" \
+                "$payment_attempt" "$max_payment_attempts" >&2
+            if (( payment_attempt < max_payment_attempts )); then
+                continue
+            fi
+            printf 'Pembayaran gagal setelah %s percobaan. Transaksi dibatalkan; stok tidak berubah.\n' \
+                "$max_payment_attempts" >&2
+            return 0
+        fi
+
+        if result="$(transaction_create "$CLI_USER_ID" "$paid" "${cart[@]}")"; then
+            transaction_id="$(jq -r '.id' <<< "$result")"
+            if detail="$(transaction_get_detail "$transaction_id")"; then
+                cli_transactions__print_receipt "$detail"
+            else
+                printf '\nTransaksi tersimpan dengan invoice %s, tetapi detail struk gagal dimuat. Gunakan menu Riwayat Transaksi.\n' \
+                    "$(mini_pos_code_value "$(jq -r '.invoice_number // 0' <<< "$result")")" >&2
+                printf 'TOTAL: %s | DIBAYAR: %s | KEMBALIAN: %s\n' \
+                    "$(mini_pos_format_idr "$(jq -r '.total' <<< "$result")")" \
+                    "$(mini_pos_format_idr "$(jq -r '.paid' <<< "$result")")" \
+                    "$(mini_pos_format_idr "$(jq -r '.change_amount' <<< "$result")")"
+            fi
+            return 0
+        else
+            create_rc=$?
+        fi
+
+        # Return code 5 is reserved by transaction_create for a payment that
+        # became insufficient after the backend refreshed its authoritative quote.
+        # Refresh the amount and consume one of the same three cashier attempts.
+        if (( create_rc == 5 )); then
+            if ! latest_quote="$(transaction_calculate_total "${cart[@]}")"; then
+                printf 'Checkout tidak dapat memverifikasi total terbaru. Tidak ada transaksi yang dikonfirmasi.\n' >&2
+                return 1
+            fi
+            latest_ready="$(jq -r '.is_ready' <<< "$latest_quote")"
+            latest_total="$(transaction__uint "$(jq -r '.total // 0' <<< "$latest_quote")" "$TRANSACTION_MAX_SAFE_MONEY")" || return 1
+            if [[ "$latest_ready" != true && "$latest_ready" != 1 ]]; then
+                printf 'Checkout dihentikan karena stok, batch, atau HPP berubah. Tidak ada transaksi yang disimpan.\n' >&2
+                return 3
+            fi
+            total="$latest_total"
+            if (( paid < total )); then
+                shortfall=$((total - paid))
+                printf 'Total diperbarui. Pembayaran kurang %s. Percobaan gagal %s/%s.\n' \
+                    "$(mini_pos_format_idr "$shortfall")" \
+                    "$payment_attempt" "$max_payment_attempts" >&2
+                if (( payment_attempt < max_payment_attempts )); then
+                    continue
+                fi
+                printf 'Batas percobaan tercapai. Transaksi dibatalkan; stok tidak berubah.\n' >&2
+                return 0
+            fi
+        fi
+
+        printf 'Transaksi gagal disimpan. Tidak ada stok yang dikurangi.\n' >&2
+        return 1
+    done
+
+    printf 'Pembayaran tidak berhasil. Transaksi dibatalkan; stok tidak berubah.\n' >&2
+    return 0
 }
 
 cli_transactions_menu() {

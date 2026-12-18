@@ -1,6 +1,30 @@
-# MINI POS v6.1.0 Ubuntu Final
+# MINI POS v6.4.0 Ubuntu Final
 
 Paket ini mempertahankan arsitektur satu business logic Bash untuk CLI dan Web GUI. HTML, CSS, dan JavaScript hanya menangani antarmuka; proses bisnis tetap berada pada modul Bash bersama.
+
+## v6.4.0 — Validasi jumlah dan stok
+
+- Stok barang dimuat ulang setelah ID dipilih dan sebelum input jumlah.
+- Jumlah melebihi stok langsung ditolak, dengan maksimal tiga percobaan per barang.
+- Tiga kegagalan membatalkan seluruh checkout sebelum kalkulasi keranjang atau pembayaran.
+- Input jumlah kosong membatalkan checkout.
+- Validasi backend untuk stok, batch, dan HPP tetap aktif.
+- Tidak ada perubahan database atau migrasi.
+
+## v6.3.0 — Prompt pembayaran ringkas
+
+- Setelah `TOTAL DIBAYAR`, CLI langsung menampilkan prompt `Uang diterima (Rupiah):`.
+- Pesan percobaan hanya muncul jika nominal tidak valid atau pembayaran kurang.
+
+## v6.2.0 — Dasar alur pembayaran CLI
+
+- Kasir mendapat maksimal tiga percobaan saat uang diterima kurang.
+- Selisih pembayaran ditampilkan dalam format Rupiah.
+- Jika ketiga percobaan tetap kurang, checkout dibatalkan; tidak ada invoice dan stok tidak dikurangi.
+- Enter kosong membatalkan pembayaran.
+- Total yang berubah saat checkout dimuat ulang dari backend sebelum kasir diminta memasukkan nominal baru.
+- Daftar transaksi hanya menampilkan barang aktif yang memiliki stok tersedia.
+- Tidak ada perubahan skema atau migrasi database.
 
 ## Perubahan v5.3.2 — Perapian detail supplier CLI
 

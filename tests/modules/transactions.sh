@@ -70,7 +70,7 @@ TEST_TX_RESULT='{"ok":true,"id":42,"invoice_number":"INV-TEST","subtotal":10000,
 pass 'Checkout confirms success by querying the committed invoice, preventing false failure and duplicate payment'
 
 TEST_QUERY_RESULT='{"subtotal":10000,"discount_total":0,"tax_setting_id":null,"tax_percent":0,"tax_amount":0,"total":10000,"items_found":1,"items_requested":1,"items_priced":1,"items_in_stock":1,"items_costed":1,"items_balance_ok":1,"is_ready":true,"items":[]}'
-expect_rc 3 'Reject payment below final server-calculated total' transaction_create 1 9999 7:2
+expect_rc 5 'Return a distinct retryable status for payment below the final server-calculated total' transaction_create 1 9999 7:2
 TEST_QUERY_FAIL=1
 expect_rc 2 'Propagate quote database failure' transaction_calculate_total 7:2
 TEST_QUERY_FAIL=0

@@ -88,7 +88,8 @@ api_route_transactions_create() {
 
     case "$rc" in
         1) api_set_error 422 'Input transaksi tidak valid.' ;;
-        3) api_set_error 422 'Transaksi ditolak. Periksa status barang, stok, HPP, dan kecukupan pembayaran.' ;;
+        3) api_set_error 422 'Transaksi ditolak. Periksa status barang, stok, batch, dan HPP.' ;;
+        5) api_set_error 422 'Pembayaran kurang. Periksa total terbaru dan masukkan nominal yang mencukupi.' ;;
         *) api_set_error 500 'Transaksi gagal disimpan. Periksa log server/database.' ;;
     esac
 }

@@ -1,4 +1,16 @@
-# MINI POS — Point of Sale Administration System (v6.1.0)
+# MINI POS — Point of Sale Administration System (v6.4.0)
+
+## Catatan rilis v6.4.0 — Validasi jumlah terhadap stok
+
+Pada checkout CLI, stok barang diperbarui saat ID dipilih. Jumlah yang melebihi stok langsung ditolak dan kasir dapat memasukkan ulang jumlah hingga tiga kali. Jika seluruh percobaan gagal, seluruh checkout dibatalkan sebelum kalkulasi keranjang dan pembayaran; tidak ada invoice atau pengurangan stok. Input Enter kosong membatalkan checkout. Validasi backend untuk batch, HPP, dan stok aktual tetap menjadi pemeriksaan akhir. Tidak ada perubahan database. Lihat `CHANGELOG_V6.4.0.md` dan `docs/CLI_CHECKOUT_QUANTITY_STOCK_V6_4.md`.
+
+## Catatan rilis v6.3.0 — Prompt pembayaran CLI yang ringkas
+
+Setelah total transaksi ditampilkan, CLI langsung meminta uang diterima tanpa heading atau pengulangan total. Peringatan percobaan baru muncul ketika nominal tidak valid atau pembayaran kurang. Perilaku tiga percobaan dan pembatalan aman tetap dipertahankan. Lihat `CHANGELOG_V6.3.0.md`.
+
+## Catatan rilis v6.2.0 — Checkout CLI dengan tiga percobaan pembayaran
+
+Pada transaksi CLI, nominal pembayaran yang kurang tidak langsung menggagalkan checkout. Kasir dapat memasukkan ulang nominal sampai tiga kali; setiap kekurangan menampilkan selisih dalam format Rupiah. Nominal valid yang mencukupi akan dikirim ke backend satu kali. Jika tiga percobaan tetap kurang, transaksi dibatalkan tanpa membuat invoice atau mengurangi stok. Menekan Enter kosong membatalkan pembayaran. Jika total berubah karena harga, promo, atau PPN diperbarui saat checkout, CLI meminta ulang nominal berdasarkan total terbaru dari server. Daftar barang pada checkout juga hanya menampilkan produk aktif dengan stok tersedia; produk stok 0 tidak memenuhi daftar kasir. Tidak ada perubahan database. Lihat `CHANGELOG_V6.2.0.md`.
 
 ## Catatan rilis v6.1.0 — Konvensi Kode Kosong
 Nilai kode/ID yang tidak tersedia kini ditampilkan sebagai `0`, bukan tanda pisah; label gabungan tidak lagi menghasilkan nama kosong. Pusat Petunjuk menjelaskan seluruh format BRG, SUP, INV, dan BATCH beserta makna segmen angkanya. Tidak ada perubahan database. Lihat `CHANGELOG_V6.1.0.md`.

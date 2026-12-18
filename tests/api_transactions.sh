@@ -77,7 +77,10 @@ pass 'Sale route rejects malformed payment and item data'
 TEST_CREATE_RC=3
 API_JSON='{"paid":25000,"items":[{"product_id":7,"quantity":2}]}'
 api_route_transactions_create
-[[ "$API_STATUS" == 422 ]] || fail 'Business rule rejection should return 422'
+[[ "$API_STATUS" == 422 ]] || fail 'Stock/HPP business rule rejection should return 422'
+TEST_CREATE_RC=5
+api_route_transactions_create
+[[ "$API_STATUS" == 422 && "$API_MESSAGE" == *'Pembayaran kurang'* ]] || fail 'Retryable insufficient payment should return a clear 422 message'
 TEST_CREATE_RC=2
 api_route_transactions_create
 [[ "$API_STATUS" == 500 ]] || fail 'Database failure should return 500'

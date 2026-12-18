@@ -20,6 +20,8 @@ bash tests/modules/products.sh
 bash tests/modules/suppliers.sh
 bash tests/modules/inventory.sh
 bash tests/modules/transactions.sh
+bash tests/cli_transaction_payment_retry.sh
+bash tests/cli_transaction_quantity_stock_retry.sh
 bash tests/modules/history.sh
 bash tests/modules/reports.sh
 bash tests/cli_reports_v3.sh
