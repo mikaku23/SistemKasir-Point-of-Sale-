@@ -33,9 +33,9 @@ case "$MODE" in
     *) usage >&2; exit 2 ;;
 esac
 
-for command_name in mariadb mariadb-dump; do
+for command_name in mysql mysqldump; do
     if ! command -v "$command_name" >/dev/null 2>&1; then
-        printf 'ERROR: perintah %s tidak ditemukan. Pasang mariadb-client terlebih dahulu.\n' "$command_name" >&2
+        printf 'ERROR: perintah %s tidak ditemukan. Pastikan mysql-client sudah terpasang.\n' "$command_name" >&2
         exit 1
     fi
 done
@@ -53,7 +53,7 @@ if [[ "$EUID" -ne 0 ]]; then
 fi
 
 admin() {
-    "${SUDO[@]}" mariadb --no-defaults --protocol=SOCKET --disable-ssl "$@"
+    "${SUDO[@]}" mysql --no-defaults --protocol=SOCKET --ssl-mode=DISABLED "$@"
 }
 
 scalar() {
@@ -144,7 +144,7 @@ BACKUP_FILE="$BACKUP_DIR/${DB_NAME}_before_v3_upgrade_${STAMP}.sql"
 
 echo
 echo "Membuat backup database: $BACKUP_FILE"
-"${SUDO[@]}" mariadb-dump --no-defaults --protocol=SOCKET --disable-ssl \
+"${SUDO[@]}" mysqldump --no-defaults --protocol=SOCKET --ssl-mode=DISABLED \
     --single-transaction --routines --triggers --events "$DB_NAME" > "$BACKUP_FILE"
 if [[ ! -s "$BACKUP_FILE" ]]; then
     echo 'ERROR: backup kosong. Migrasi dibatalkan.' >&2
