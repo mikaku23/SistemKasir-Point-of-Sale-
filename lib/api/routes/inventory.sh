@@ -160,3 +160,127 @@ api_route_inventory_history() {
         esac
     fi
 }
+
+
+# Read-only batch directory endpoints for the Web GUI. These endpoints query
+# the v6.4 schema directly and deliberately do not add CLI/business-module APIs.
+inventory_api__valid_date() {
+    local value="${1-}" normalized
+    [[ -z "$value" ]] && return 0
+    [[ "$value" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || return 1
+    normalized="$(date -d "$value" +%F 2>/dev/null)" || return 1
+    [[ "$normalized" == "$value" ]]
+}
+
+api_route_inventory_batches_list() {
+    inventory_api__method GET || return 0
+    local supplier_id date_from date_to status search limit
+    local supplier_sql='' from_sql='' to_sql='' status_sql='' search_sql='' escaped result
+
+    supplier_id="$(api_query_param supplier_id 2>/dev/null || true)"
+    supplier_id="${supplier_id:-all}"
+    date_from="$(api_query_param date_from 2>/dev/null || true)"
+    date_to="$(api_query_param date_to 2>/dev/null || true)"
+    status="$(api_query_param status 2>/dev/null || true)"
+    status="${status:-all}"
+    search="$(api_query_param search 2>/dev/null || true)"
+    limit="$(api_query_param limit 2>/dev/null || true)"
+    limit="${limit:-5000}"
+
+    case "$supplier_id" in
+        all|'') ;;
+        none) supplier_sql=' AND b.supplier_id IS NULL' ;;
+        [1-9]* )
+            [[ "$supplier_id" =~ ^[1-9][0-9]{0,19}$ ]] || { api_set_error 422 'Filter pemasok tidak valid.'; return 0; }
+            supplier_sql=" AND b.supplier_id=${supplier_id}" ;;
+        *) api_set_error 422 'Filter pemasok tidak valid.'; return 0 ;;
+    esac
+
+    inventory_api__valid_date "$date_from" || { api_set_error 422 'Tanggal awal filter batch tidak valid.'; return 0; }
+    inventory_api__valid_date "$date_to" || { api_set_error 422 'Tanggal akhir filter batch tidak valid.'; return 0; }
+    if [[ -n "$date_from" && -n "$date_to" && "$date_from" > "$date_to" ]]; then
+        api_set_error 422 'Tanggal awal tidak boleh melewati tanggal akhir.'; return 0
+    fi
+    [[ -z "$date_from" ]] || from_sql=" AND b.received_at >= '${date_from} 00:00:00'"
+    [[ -z "$date_to" ]] || to_sql=" AND b.received_at < DATE_ADD('${date_to}', INTERVAL 1 DAY)"
+
+    case "$status" in
+        all|'') ;;
+        available) status_sql=' AND b.quantity_remaining>0 AND (b.expires_on IS NULL OR b.expires_on>DATE_ADD(CURDATE(),INTERVAL 30 DAY))' ;;
+        expiring) status_sql=' AND b.quantity_remaining>0 AND b.expires_on BETWEEN CURDATE() AND DATE_ADD(CURDATE(),INTERVAL 30 DAY)' ;;
+        depleted) status_sql=' AND b.quantity_remaining=0 AND (b.expires_on IS NULL OR b.expires_on>=CURDATE())' ;;
+        expired) status_sql=' AND b.expires_on IS NOT NULL AND b.expires_on<CURDATE()' ;;
+        *) api_set_error 422 'Filter status batch tidak valid.'; return 0 ;;
+    esac
+
+    [[ "$limit" =~ ^[0-9]{1,5}$ ]] && (( 10#$limit >= 1 && 10#$limit <= 5000 )) || {
+        api_set_error 422 'Batas jumlah batch harus 1 sampai 5000.'; return 0;
+    }
+    if [[ -n "$search" ]]; then
+        (( ${#search} <= 120 )) && [[ ! "$search" =~ [[:cntrl:]] ]] || {
+            api_set_error 422 'Pencarian batch maksimal 120 karakter dan tidak boleh berisi karakter kontrol.'; return 0;
+        }
+        escaped="$(db_escape "$search")" || { api_set_error 500 'Gagal menyiapkan filter pencarian batch.'; return 0; }
+        search_sql=" AND LOCATE('${escaped}',CONCAT_WS(' ',b.batch_code,p.product_code,p.name,s.supplier_code,s.name))>0"
+    fi
+
+    result="$(db_query "SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT(
+      'id',q.id,'batch_code',q.batch_code,'product_id',q.product_id,'product_code',q.product_code,'product_name',q.product_name,
+      'supplier_id',q.supplier_id,'supplier_code',q.supplier_code,'supplier_name',q.supplier_name,
+      'received_by',q.received_by,'username',q.username,'quantity_received',q.quantity_received,'quantity_remaining',q.quantity_remaining,
+      'unit_cost',CAST(q.unit_cost AS CHAR),'purchase_value',CAST(ROUND(q.quantity_received*q.unit_cost,0) AS CHAR),
+      'remaining_value',CAST(ROUND(q.quantity_remaining*q.unit_cost,0) AS CHAR),'received_at',q.received_at,'expires_on',q.expires_on,'notes',q.notes,
+      'status',CASE WHEN q.expires_on IS NOT NULL AND q.expires_on<CURDATE() THEN 'expired'
+        WHEN q.quantity_remaining=0 THEN 'depleted'
+        WHEN q.expires_on BETWEEN CURDATE() AND DATE_ADD(CURDATE(),INTERVAL 30 DAY) THEN 'expiring' ELSE 'available' END
+    )),JSON_ARRAY()) FROM (
+      SELECT b.id,b.batch_code,b.product_id,p.product_code,p.name AS product_name,b.supplier_id,s.supplier_code,s.name AS supplier_name,
+        b.received_by,u.username,b.quantity_received,b.quantity_remaining,b.unit_cost,b.received_at,b.expires_on,b.notes
+      FROM inventory_batches b JOIN products p ON p.id=b.product_id
+      LEFT JOIN suppliers s ON s.id=b.supplier_id JOIN users u ON u.id=b.received_by
+      WHERE 1=1${supplier_sql}${from_sql}${to_sql}${status_sql}${search_sql}
+      ORDER BY b.id DESC LIMIT $((10#$limit))
+    ) q;")" || { api_set_error 500 'Gagal membaca direktori batch dari database.'; return 0; }
+    api_set_success 'Direktori batch berhasil dimuat.' "${result:-[]}"
+}
+
+api_route_inventory_batch_detail() {
+    inventory_api__method GET || return 0
+    local id result
+    id="$(api_query_param id 2>/dev/null || true)"
+    [[ "$id" =~ ^[1-9][0-9]{0,19}$ ]] || { api_set_error 422 'ID batch tidak valid.'; return 0; }
+
+    result="$(db_query "SELECT JSON_OBJECT(
+      'id',b.id,'batch_code',b.batch_code,'product_id',b.product_id,'product_code',p.product_code,'product_name',p.name,
+      'supplier_id',b.supplier_id,'supplier_code',s.supplier_code,'supplier_name',s.name,
+      'received_by',b.received_by,'username',u.username,'quantity_received',b.quantity_received,'quantity_remaining',b.quantity_remaining,
+      'unit_cost',CAST(b.unit_cost AS CHAR),'purchase_value',CAST(ROUND(b.quantity_received*b.unit_cost,0) AS CHAR),
+      'remaining_value',CAST(ROUND(b.quantity_remaining*b.unit_cost,0) AS CHAR),'received_at',b.received_at,'expires_on',b.expires_on,'notes',b.notes,
+      'status',CASE WHEN b.expires_on IS NOT NULL AND b.expires_on<CURDATE() THEN 'expired'
+        WHEN b.quantity_remaining=0 THEN 'depleted'
+        WHEN b.expires_on BETWEEN CURDATE() AND DATE_ADD(CURDATE(),INTERVAL 30 DAY) THEN 'expiring' ELSE 'available' END,
+      'sold_quantity',COALESCE((SELECT SUM(bd.quantity) FROM stock_movement_batch_details bd JOIN stock_movements sm ON sm.id=bd.movement_id WHERE bd.batch_id=b.id AND sm.movement_type='SALE'),0),
+      'out_quantity',COALESCE((SELECT SUM(bd.quantity) FROM stock_movement_batch_details bd JOIN stock_movements sm ON sm.id=bd.movement_id WHERE bd.batch_id=b.id AND sm.movement_type='OUT'),0),
+      'expired_quantity',COALESCE((SELECT SUM(bd.quantity) FROM stock_movement_batch_details bd JOIN stock_movements sm ON sm.id=bd.movement_id WHERE bd.batch_id=b.id AND sm.movement_type='EXPIRED'),0),
+      'adjustment_down_quantity',COALESCE((SELECT SUM(bd.quantity) FROM stock_movement_batch_details bd JOIN stock_movements sm ON sm.id=bd.movement_id WHERE bd.batch_id=b.id AND sm.movement_type='ADJUSTMENT' AND sm.stock_after<sm.stock_before),0),
+      'movements',COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
+        'movement_id',m.movement_id,'movement_type',m.movement_type,'quantity',m.quantity,
+        'unit_cost',CAST(m.unit_cost_snapshot AS CHAR),'cost_total',m.cost_total,
+        'stock_before',m.stock_before,'stock_after',m.stock_after,'created_at',m.created_at,
+        'username',m.username,'invoice_number',m.invoice_number,'notes',m.notes
+      )) FROM (
+        SELECT sm.id AS movement_id,sm.movement_type,bd.quantity,bd.unit_cost_snapshot,bd.cost_total,
+          sm.stock_before,sm.stock_after,sm.created_at,mu.username,t.invoice_number,sm.notes,bd.id AS detail_id
+        FROM stock_movement_batch_details bd JOIN stock_movements sm ON sm.id=bd.movement_id
+        JOIN users mu ON mu.id=sm.user_id LEFT JOIN transactions t ON t.id=sm.transaction_id
+        WHERE bd.batch_id=b.id ORDER BY sm.created_at DESC,sm.id DESC,bd.id DESC LIMIT 500
+      ) m),JSON_ARRAY())
+    ) FROM inventory_batches b JOIN products p ON p.id=b.product_id
+      LEFT JOIN suppliers s ON s.id=b.supplier_id JOIN users u ON u.id=b.received_by
+      WHERE b.id=${id} LIMIT 1;")" || { api_set_error 500 'Gagal membaca detail batch dari database.'; return 0; }
+    if [[ -z "$result" || "$result" == 'NULL' ]]; then
+        api_set_error 404 'Batch tidak ditemukan.'
+        return 0
+    fi
+    api_set_success 'Detail batch berhasil dimuat.' "$result"
+}

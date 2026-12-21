@@ -10,12 +10,12 @@ const txHtml = read('web/pages/transactions.html');
 const txJs = read('web/assets/js/modules/transactions.js');
 const pages = ['web/dashboard.html','web/pages/products.html','web/pages/inventory.html','web/pages/transactions.html','web/pages/history.html','web/pages/reports.html','web/pages/suppliers.html'].map(read);
 function assert(ok, message) { if (!ok) throw new Error(`FAIL: ${message}`); console.log(`PASS: ${message}`); }
-assert(app.includes('MINI POS 6.1') && app.includes('NAV_ITEMS'), 'Shared help center and canonical navigation are v5.3');
+assert(app.includes('MINI MART 6.7') && app.includes('NAV_ITEMS'), 'Shared help center and canonical navigation are v6.6');
 assert(app.includes("link.setAttribute('aria-current', 'page')"), 'Active sidebar item is normalized by route');
 assert(app.includes("apiRequest('system.health'"), 'Connection status tests the public DB health endpoint');
 assert(router.includes('system.health') && router.includes('db_ping'), 'API exposes a minimal MariaDB health check');
 assert(login.includes('login-system-status') && login.includes('login-utility-actions'), 'Login includes status, theme, and help actions');
-assert(pages.every(page => page.includes('v=6.1.0')), 'All authenticated pages use the v6.1 cache token');
+assert(pages.every(page => page.includes('v=6.7.0')), 'All authenticated pages use the v6.6 cache token');
 assert(css.includes(':root[data-theme="dark"] body.inventory-page .inventory-metrics > .inventory-metric'), 'Inventory cards have a strong dark-theme override');
 assert(css.includes(':root[data-theme="dark"] body.transactions-page .settings-grid > .setting-card'), 'Transaction setting cards have a strong dark-theme override');
 assert(css.includes('#sale-receipt-dialog .receipt-paper,') && css.includes('"Courier New", "Liberation Mono", monospace !important'), 'Receipt preview uses a dedicated thermal monospace font');
@@ -25,4 +25,4 @@ assert(txJs.includes('/BaseFont /Courier >>') && txJs.includes('/BaseFont /Couri
 assert(!txJs.includes('pdf += `xref\\n0 ${objects.length + 1}\\n0000000000 65535 f \\n`;\n      pdf += `xref'), 'PDF cross-reference header is not duplicated');
 assert(txJs.includes('Total Item') && txJs.includes('Total Disc.') && txJs.includes('Total Belanja') && txJs.includes('Kembalian'), 'Receipt contains clear cashier totals');
 assert(!txJs.includes('batch_allocations') || !txJs.includes('unit_cost'), 'Customer receipt does not render internal batch HPP');
-console.log('PASS: MINI POS v5.3 UI regression checks complete.');
+console.log('PASS: MINI MART v6.6 UI regression checks complete.');

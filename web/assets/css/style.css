@@ -1029,3 +1029,16 @@ body.dashboard-page .dashboard-quick-actions .button { min-height:43px !importan
   .report-supplier-panel { padding:15px; }
   .report-supplier-table { min-width:980px; }
 }
+
+/* MINI MART v6.7 — report transparency and inventory context cards. */
+.report-primary-metrics { grid-template-columns: repeat(5,minmax(0,1fr)); }
+.report-primary-burden { border-color: rgba(196,137,30,.32); background: linear-gradient(145deg,rgba(196,137,30,.09),var(--surface)); }
+.report-stock-burden-breakdown { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:11px; }
+.report-stock-burden-breakdown article { min-width:0; display:grid; gap:6px; padding:13px 15px; border:1px solid var(--line); border-radius:13px; background:var(--surface-soft); }
+.report-stock-burden-breakdown article > span { color:var(--muted); font-size:11px; font-weight:800; }
+.report-stock-burden-breakdown article > strong { color:var(--ink); font-size:17px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.report-stock-burden-breakdown article > small { color:var(--muted); font-size:10px; line-height:1.5; }
+.report-stock-burden-breakdown article > small b { color:var(--ink); }
+@media(max-width:1250px) { .report-primary-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:720px) { .report-primary-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .report-stock-burden-breakdown { grid-template-columns:1fr; } }
+@media(max-width:420px) { .report-primary-metrics { grid-template-columns:1fr 1fr; } .report-stock-burden-breakdown article { padding:12px; } }

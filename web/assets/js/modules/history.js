@@ -24,14 +24,15 @@
       $('#history-empty').hidden = true;
       try {
         const response = await window.MINIPOS_API.apiRequest('history.list', { query: { date_from: from, date_to: to, invoice_search: search, limit: 200 } });
-        currentRows = Array.isArray(response.data) ? response.data : [];
+        currentRows = (Array.isArray(response.data) ? response.data : []).slice()
+          .sort((a, b) => Number(b.id) - Number(a.id));
         currentRows.forEach(row => {
           const tr = document.createElement('tr');
           tr.innerHTML = `<td><strong>${escapeHtml(codeValue(row.invoice_number))}</strong><small class="cell-subtitle">#${escapeHtml(codeValue(row.id))}</small></td><td>${escapeHtml(row.created_at)}</td><td class="numeric">${Number(row.quantity_total || 0)} unit</td><td class="numeric">${formatMoney(row.subtotal)}</td><td class="numeric">${formatMoney(row.discount_total)}</td><td class="numeric">${escapeHtml(row.tax_percent)}% · ${formatMoney(row.tax_amount)}</td><td class="numeric"><strong>${formatMoney(row.total)}</strong></td><td class="numeric"><button class="button button-small button-glass" type="button" data-detail-id="${escapeHtml(codeValue(row.id))}">Detail</button></td>`;
           $('#history-table-body').append(tr);
         });
         $('#history-empty').hidden = currentRows.length !== 0;
-        message(`${currentRows.length} transaksi ditemukan (maksimal 200 baris).`);
+        message(`${currentRows.length} transaksi ditemukan (maksimal 200 baris, ID terbaru di atas).`);
       } catch (error) { message(error.message || 'Gagal memuat riwayat.'); }
     }
 

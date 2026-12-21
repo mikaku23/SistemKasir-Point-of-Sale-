@@ -34,6 +34,7 @@ bash tests/modules/dashboard.sh
 bash tests/cli_regressions.sh
 bash tests/api_router.sh
 bash tests/api_inventory.sh
+bash tests/api_inventory_batch_directory.sh
 bash tests/api_suppliers.sh
 bash tests/api_transactions.sh
 bash tests/api_history_reports.sh
@@ -65,6 +66,8 @@ if command -v node >/dev/null 2>&1; then
     node tests/js/v4.6-inventory-spacing.test.cjs
     node tests/js/v5-suppliers.test.cjs
     node tests/js/v5.3-report-supplier.test.cjs
+    node tests/js/v6.6-gui.test.cjs
+    node tests/js/v6.7-gui.test.cjs
     node tests/js/receipt-pdf.test.cjs
 else
     printf 'SKIP: Node.js tidak tersedia; JavaScript checks tidak dijalankan.\n'

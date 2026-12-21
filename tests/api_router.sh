@@ -23,6 +23,8 @@ api_route_suppliers_list() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'ok
 api_route_suppliers_create() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'ok' 'null'; }
 api_route_inventory_list() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'ok' 'null'; }
 api_route_inventory_history() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'ok' 'null'; }
+api_route_inventory_batches_list() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'batch-list' '[]'; }
+api_route_inventory_batch_detail() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'batch-detail' '{}'; }
 api_route_inventory_add() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'ok' 'null'; }
 api_route_inventory_issue() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'ok' 'null'; }
 api_route_inventory_adjust() { ROUTE_CALLS=$((ROUTE_CALLS+1)); api_set_success 'ok' 'null'; }
@@ -126,5 +128,25 @@ SESSION_REQUIRED_RC=0; CSRF_REQUIRED_RC=1
 api_main
 [[ "$EMITTED_STATUS" == 403 && "$ROUTE_CALLS" == "$before_routes" ]] || fail 'Invalid CSRF must block supplier mutations'
 pass 'Invalid CSRF blocks supplier mutation'
+
+before_session="$SESSION_CALLS"; before_routes="$ROUTE_CALLS"
+REQUEST_METHOD=GET QUERY_STRING='action=inventory.batches&supplier_id=all' CONTENT_LENGTH=0
+SESSION_REQUIRED_RC=0
+api_main
+[[ "$EMITTED_STATUS" == 200 && "$SESSION_CALLS" == $((before_session+1)) && "$ROUTE_CALLS" == $((before_routes+1)) ]] || fail 'Batch directory must be dispatched as a protected GET'
+pass 'Batch directory GET is connected to the central router and session-protected'
+
+before_session="$SESSION_CALLS"; before_routes="$ROUTE_CALLS"
+REQUEST_METHOD=GET QUERY_STRING='action=inventory.batch_detail&id=12' CONTENT_LENGTH=0
+SESSION_REQUIRED_RC=0
+api_main
+[[ "$EMITTED_STATUS" == 200 && "$SESSION_CALLS" == $((before_session+1)) && "$ROUTE_CALLS" == $((before_routes+1)) ]] || fail 'Batch detail must be dispatched as a protected GET'
+pass 'Batch detail GET is connected to the central router and session-protected'
+
+before_routes="$ROUTE_CALLS"; before_session="$SESSION_CALLS"
+REQUEST_METHOD=POST QUERY_STRING='action=inventory.batches' CONTENT_TYPE=application/json CONTENT_LENGTH=0
+api_main
+[[ "$EMITTED_STATUS" == 405 && "$ROUTE_CALLS" == "$before_routes" && "$SESSION_CALLS" == "$before_session" ]] || fail 'Batch directory must reject mutation methods before dispatch'
+pass 'Batch directory is read-only and rejects POST requests'
 
 printf 'PASS: seluruh pengujian API router selesai.\n'

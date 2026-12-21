@@ -8,6 +8,6 @@ function assert(ok, message) {
 }
 assert(html.includes('.inventory-page .panel + .panel { margin-top:24px; }'), 'Inventory panels have a clear 24px desktop gutter');
 assert(html.includes('.inventory-page .panel + .panel { margin-top:18px; }'), 'Inventory panels retain separation on small screens');
-assert(html.includes('v=6.1.0'), 'Inventory page loads versioned v6.1 assets');
+assert(html.includes('v=6.7.0'), 'Inventory page loads versioned v6.6 assets');
 assert((html.match(/class="panel"/g) || []).length === 2, 'Inventory has the expected stock-list and movement-history panels');
-console.log('PASS: MINI POS v5.3 inventory spacing regression checks complete.');
+console.log('PASS: MINI MART v6.6 inventory spacing regression checks complete.');

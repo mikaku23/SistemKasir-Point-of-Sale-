@@ -12,5 +12,5 @@ assert(css.includes('html[data-theme="dark"] body.inventory-page #inventory-summ
 assert(css.includes('background-color: #17263d !important;') && css.includes('background-image: linear-gradient(145deg, #1c2e49, #142238) !important;'), 'Dark inventory cards have an explicit opaque dark surface');
 assert(css.includes('> span {\n  color: #c5d1e2 !important;'), 'Dark inventory labels have readable contrast');
 assert(css.includes('> strong {\n  color: #f8fbff !important;'), 'Dark inventory values have readable contrast');
-assert(pages.every(page => page.includes('v=6.1.0')), 'Every page uses the 6.1 cache token');
-console.log('PASS: MINI POS v5.3 theme regression checks complete.');
+assert(pages.every(page => page.includes('v=6.7.0')), 'Every page uses the 6.6 cache token');
+console.log('PASS: MINI MART v6.6 theme regression checks complete.');

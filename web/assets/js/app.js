@@ -1,4 +1,4 @@
-/* MINI POS v4.4 — one shared shell, system health status, and help center. */
+/* MINI MART v4.4 — one shared shell, system health status, and help center. */
 (() => {
   'use strict';
 
@@ -55,7 +55,7 @@
       helpButton.className = 'icon-button help-trigger';
       helpButton.dataset.helpOpen = '';
       helpButton.textContent = '?';
-      helpButton.setAttribute('aria-label', 'Buka petunjuk MINI POS');
+      helpButton.setAttribute('aria-label', 'Buka petunjuk MINI MART');
       helpButton.title = 'Petunjuk penggunaan';
       themeButton.insertAdjacentElement('afterend', helpButton);
     }
@@ -73,7 +73,7 @@
       dialog.setAttribute('aria-labelledby', 'mini-pos-help-title');
       dialog.innerHTML = `
         <div class="dialog-heading help-dialog-heading">
-          <div><p class="eyebrow">PUSAT BANTUAN / MINI POS 6.1</p><h2 id="mini-pos-help-title">Petunjuk Penggunaan</h2><p class="help-intro">Panduan operasional untuk memahami menu, persediaan, transaksi, pembayaran, dan laporan MINI POS.</p></div>
+          <div><p class="eyebrow">PUSAT BANTUAN / MINI MART 6.7</p><h2 id="mini-pos-help-title">Petunjuk Penggunaan</h2><p class="help-intro">Panduan operasional untuk memahami menu, persediaan, transaksi, pembayaran, dan laporan MINI MART.</p></div>
           <button class="icon-button" type="button" data-help-close aria-label="Tutup petunjuk">×</button>
         </div>
         <section class="help-section help-formula">
@@ -106,7 +106,7 @@
           <article class="help-section"><h3>Status sistem</h3><p>Indikator di bagian bawah sidebar memeriksa koneksi backend Bash/CGI dan MariaDB. Hijau berarti terhubung, kuning berarti sedang memeriksa, dan merah berarti koneksi gagal.</p></article>
           <article class="help-section"><h3>Mode terang dan gelap</h3><p>Gunakan tombol tema di kanan atas. Pilihan tema disimpan di browser dan dipakai kembali saat membuka menu lain.</p></article>
         </div>
-        <div class="help-dialog-footer"><span>MINI POS · Point of Sale Administration System</span><button class="button button-primary" type="button" data-help-close>Selesai</button></div>`;
+        <div class="help-dialog-footer"><span>MINI MART · Minimarket Administration System</span><button class="button button-primary" type="button" data-help-close>Selesai</button></div>`;
       document.body.append(dialog);
       dialog.querySelectorAll('[data-help-close]').forEach(button => button.addEventListener('click', () => dialog.close()));
       dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
@@ -149,7 +149,7 @@
         brand = document.createElement('a');
         brand.className = 'brand';
         brand.href = '/dashboard.html';
-        brand.innerHTML = '<span class="brand-mark">MP</span><span>MINI POS<small>Point of Sale System</small></span>';
+        brand.innerHTML = '<span class="brand-mark">MM</span><span>MINI MART<small>Minimarket Management System</small></span>';
       }
 
       const caption = document.createElement('p');

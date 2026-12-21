@@ -32,7 +32,7 @@
           target.textContent = showValue(data[key]);
         });
       });
-      ['items_sold','current_inventory_units','stock_in_quantity'].forEach(key => {
+      ['items_sold','current_inventory_units','stock_in_quantity','manual_out_quantity','expired_quantity','adjustment_down_quantity'].forEach(key => {
         document.querySelectorAll(`[data-report="${key}"]`).forEach(target => {
           target.textContent = integer(data[key]);
         });
@@ -99,7 +99,11 @@
 
       const stockLoss = Number(data.inventory_losses || 0);
       const expenses = Number(data.operating_expenses || 0);
-      text.textContent = `Penjualan bersih ${money(data.revenue)} dikurangi HPP barang yang benar-benar terjual ${money(data.cogs)} menghasilkan laba kotor ${money(data.gross_profit)}. Setelah beban stok non-penjualan ${money(stockLoss)} dan beban operasional tercatat ${money(expenses)}, hasil operasional menjadi ${money(result)}. PPN ${money(data.tax_collected)} dipisahkan karena dibayar pembeli dan bukan pendapatan toko.`;
+      const outLoss = Number(data.manual_out_cost || 0);
+      const expiredLoss = Number(data.expired_loss || 0);
+      const adjustmentLoss = Number(data.adjustment_loss || 0);
+      const beforeStockLoss = data.operating_result_before_inventory_losses ?? (Number(data.gross_profit || 0) - expenses);
+      text.textContent = `Penjualan bersih ${money(data.revenue)} dikurangi HPP barang yang benar-benar terjual ${money(data.cogs)} menghasilkan laba kotor ${money(data.gross_profit)}. Setelah beban operasional ${money(expenses)}, hasil sebelum beban stok non-penjualan adalah ${money(beforeStockLoss)}. Beban stok non-penjualan berjumlah ${money(stockLoss)} (OUT ${money(outLoss)}, expired ${money(expiredLoss)}, koreksi turun ${money(adjustmentLoss)}), sehingga laba/rugi bersih operasional tercatat ${money(result)}. PPN ${money(data.tax_collected)} dipisahkan karena dibayar pembeli dan bukan pendapatan toko.`;
     }
 
     function renderProducts(data) {
@@ -118,7 +122,7 @@
 
     function renderBatches(data) {
       const body = $('#reports-batches-body'); body.replaceChildren();
-      (data.batch_profitability || []).forEach(batch => {
+      (data.batch_profitability || []).slice().sort((a, b) => Number(b.batch_id) - Number(a.batch_id)).forEach(batch => {
         const row = document.createElement('tr');
         const product = document.createElement('td');
         product.innerHTML = `<strong>${escapeHtml(codeValue(batch.batch_code))} · ${escapeHtml(codeValue(batch.product_name))}</strong><small class="cell-subtitle">${escapeHtml(codeValue(batch.product_code))} · Expired: ${escapeHtml(batch.expires_on || 'Tanpa expired')}</small>`;

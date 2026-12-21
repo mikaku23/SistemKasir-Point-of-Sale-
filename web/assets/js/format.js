@@ -1,4 +1,4 @@
-/* Shared MINI POS presentation formatters. Business arithmetic remains server-side. */
+/* Shared MINI MART presentation formatters. Business arithmetic remains server-side. */
 (() => {
   'use strict';
 

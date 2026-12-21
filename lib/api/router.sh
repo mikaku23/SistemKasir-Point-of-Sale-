@@ -142,6 +142,12 @@ api_main() {
         suppliers.status)
             [[ "$API_METHOD" == 'POST' ]] || { api_set_error 405 'suppliers.status harus POST.'; api_emit; return; }
             if api_require_session && api_require_csrf; then api_route_suppliers_status; fi ;;
+        inventory.batches)
+            [[ "$API_METHOD" == 'GET' ]] || { api_set_error 405 'inventory.batches harus GET.'; api_emit; return; }
+            if api_require_session; then api_route_inventory_batches_list; fi ;;
+        inventory.batch_detail)
+            [[ "$API_METHOD" == 'GET' ]] || { api_set_error 405 'inventory.batch_detail harus GET.'; api_emit; return; }
+            if api_require_session; then api_route_inventory_batch_detail; fi ;;
         inventory.list)
             [[ "$API_METHOD" == 'GET' ]] || { api_set_error 405 'inventory.list harus GET.'; api_emit; return; }
             if api_require_session; then api_route_inventory_list; fi ;;

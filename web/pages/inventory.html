@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pengelolaan Stok — MINI POS</title>
-  <link rel="stylesheet" href="/assets/css/style.css?v=6.1.0">
-  <script defer src="/assets/js/format.js?v=6.1.0"></script>
-  <script defer src="/assets/js/api.js?v=6.1.0"></script>
-  <script defer src="/assets/js/app.js?v=6.1.0"></script>
-  <script defer src="/assets/js/modules/inventory.js?v=6.1.0"></script>
+  <title>Pengelolaan Stok — MINI MART</title>
+  <link rel="stylesheet" href="/assets/css/style.css?v=6.7.0">
+  <script defer src="/assets/js/format.js?v=6.7.0"></script>
+  <script defer src="/assets/js/api.js?v=6.7.0"></script>
+  <script defer src="/assets/js/app.js?v=6.7.0"></script>
+  <script defer src="/assets/js/modules/inventory.js?v=6.7.0"></script>
   <style>
     .inventory-page .panel { margin-top:0; }
     /* Keep the inventory list and movement-history cards visually separate. */
@@ -46,12 +46,19 @@
     @media(max-width:850px) { .inventory-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .inventory-toolbar { grid-template-columns:1fr 1fr; } .inventory-toolbar label:first-child { grid-column:1/-1; } }
     @media(max-width:560px) { .inventory-page .panel + .panel { margin-top:18px; } .inventory-metrics { gap:9px; } .inventory-metric { padding:13px; } .inventory-metric strong { font-size:19px; } .inventory-toolbar { grid-template-columns:1fr; } .inventory-toolbar label:first-child { grid-column:auto; } .inventory-toolbar .button { width:100%; } .inventory-dialog form { padding:19px; } }
     .inventory-supplier-field select { width:100%; }
+    .inventory-context-card { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:12px; border:1px solid var(--line); border-radius:13px; background:var(--surface-soft); }
+    .inventory-context-card[hidden] { display:none!important; }
+    .inventory-context-card div { display:grid; gap:5px; min-width:0; }
+    .inventory-context-card span,.inventory-context-card small { color:var(--muted); font-size:11px; line-height:1.45; }
+    .inventory-context-card strong { color:var(--ink); font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+    .inventory-current-cost { grid-template-columns:1fr; border-color:var(--primary-border,var(--line)); }
+    @media(max-width:560px) { .inventory-context-card { grid-template-columns:1fr; } }
   </style>
 </head>
 <body data-page="inventory" class="inventory-page">
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="/dashboard.html"><span class="brand-mark">MP</span><span>MINI POS<small>Point of Sale System</small></span></a>
+      <a class="brand" href="/dashboard.html"><span class="brand-mark">MM</span><span>MINI MART<small>Minimarket Management System</small></span></a>
       <p class="nav-caption">WORKSPACE</p><nav><a href="/dashboard.html"><span class="nav-symbol">◫</span>Dashboard</a><a href="/pages/products.html"><span class="nav-symbol">▦</span>Manajemen Barang</a><a class="active" href="/pages/inventory.html"><span class="nav-symbol">▤</span>Pengelolaan Stok</a><a href="/pages/transactions.html"><span class="nav-symbol">＋</span>Transaksi Penjualan</a><a href="/pages/history.html"><span class="nav-symbol">◷</span>Riwayat Transaksi</a><a href="/pages/reports.html"><span class="nav-symbol">▥</span>Laporan Keuangan</a></nav><div class="sidebar-bottom"><div class="system-indicator" data-system-status data-state="checking" role="status"><i class="status-dot" aria-hidden="true"></i><span class="system-status-copy"><span data-system-label>Memeriksa koneksi...</span><small>Backend Bash + MariaDB</small></span></div><button class="button button-quiet sidebar-logout" type="button" data-logout>Keluar</button></div>
     </aside>
 
@@ -129,12 +136,23 @@
       <div><p class="eyebrow" id="inventory-dialog-kicker">INVENTORY MOVEMENT</p><h2 id="inventory-dialog-title">Stok Masuk</h2></div>
       <input name="product_id" type="hidden">
       <p id="inventory-selected-product" class="help"></p>
+      <p id="inventory-product-context" class="notice-note" aria-live="polite"></p>
+      <section id="inventory-sale-price-panel" class="inventory-context-card" hidden aria-label="Informasi harga jual produk">
+        <div><span>Harga jual asli</span><strong id="inventory-sale-original">—</strong></div>
+        <div><span>Promo aktif</span><strong id="inventory-sale-promo">—</strong></div>
+        <div><span>Harga akhir produk</span><strong id="inventory-sale-final">—</strong></div>
+      </section>
+      <section id="inventory-current-cost-panel" class="inventory-context-card inventory-current-cost" hidden aria-label="Modal rata-rata per unit saat ini">
+        <div><span id="inventory-current-cost-label">HPP rata/unit saat ini</span><strong id="inventory-current-cost">—</strong></div>
+        <small>Informasi ini berasal dari batch aktif yang tervaluasi. Batch lama tidak akan diubah saat penyesuaian stok.</small>
+      </section>
       <label id="inventory-supplier-field" for="inventory-supplier-id" hidden>Supplier pemasok <select id="inventory-supplier-id" name="supplier_id" disabled><option value="">Memuat supplier...</option></select><small class="help">Pilih pemasok yang tercantum pada bukti pembelian. Supplier akan tersimpan pada batch penerimaan ini.</small></label>
       <label id="inventory-quantity-field" for="inventory-quantity">Jumlah diterima
         <input id="inventory-quantity" name="quantity" type="number" min="1" max="4294967295" step="1" inputmode="numeric" required>
       </label>
-      <label id="inventory-cost-field" for="inventory-unit-cost">Harga modal per unit (Rupiah)
+      <label id="inventory-cost-field" for="inventory-unit-cost"><span id="inventory-cost-label">Harga modal per unit (Rupiah)</span>
         <input id="inventory-unit-cost" name="unit_cost" type="number" min="1" max="9007199254740991" step="1" inputmode="numeric">
+        <small id="inventory-cost-hint" class="help" aria-live="polite"></small>
       </label>
       <label id="inventory-expiry-field" for="inventory-expiry-days">Masa berlaku batch (hari)
         <input id="inventory-expiry-days" name="expiry_days" type="number" min="0" max="36500" step="1" value="365" inputmode="numeric">

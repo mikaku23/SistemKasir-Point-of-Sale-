@@ -2,17 +2,17 @@
 <html lang="id">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f5f7fa"><title>Kesimpulan Keuangan — MINI POS</title>
-  <link rel="stylesheet" href="/assets/css/style.css?v=6.1.0">
-  <script defer src="/assets/js/format.js?v=6.1.0"></script>
-  <script defer src="/assets/js/api.js?v=6.1.0"></script>
-  <script defer src="/assets/js/app.js?v=6.1.0"></script>
-  <script defer src="/assets/js/modules/reports.js?v=6.1.0"></script>
+  <meta name="theme-color" content="#f5f7fa"><title>Kesimpulan Keuangan — MINI MART</title>
+  <link rel="stylesheet" href="/assets/css/style.css?v=6.7.0">
+  <script defer src="/assets/js/format.js?v=6.7.0"></script>
+  <script defer src="/assets/js/api.js?v=6.7.0"></script>
+  <script defer src="/assets/js/app.js?v=6.7.0"></script>
+  <script defer src="/assets/js/modules/reports.js?v=6.7.0"></script>
 </head>
 <body data-page="reports">
 <div class="app-shell">
   <aside class="sidebar">
-    <a class="brand" href="/dashboard.html"><span class="brand-mark">MP</span><span>MINI POS<small>Point of Sale System</small></span></a>
+    <a class="brand" href="/dashboard.html"><span class="brand-mark">MM</span><span>MINI MART<small>Minimarket Management System</small></span></a>
     <p class="nav-caption">WORKSPACE</p>
     <nav>
       <a href="/dashboard.html"><span class="nav-symbol">◫</span>Dashboard</a>
@@ -53,8 +53,14 @@
         <div class="report-primary-metrics">
           <div class="report-primary-metric"><span>Penjualan bersih</span><strong data-report="revenue">—</strong><small>Harga akhir setelah promo, sebelum PPN</small></div>
           <div class="report-primary-metric"><span>HPP barang terjual</span><strong data-report="cogs">—</strong><small>Modal batch yang benar-benar terjual</small></div>
-          <div class="report-primary-metric"><span>Laba kotor</span><strong data-report="gross_profit">—</strong><small>Penjualan bersih dikurangi HPP</small></div>
-          <div class="report-primary-metric report-primary-profit"><span>Laba bersih operasional tercatat</span><strong data-report="operating_result">—</strong><small>Laba kotor dikurangi biaya yang dicatat</small></div>
+          <div class="report-primary-metric"><span>Laba kotor</span><strong data-report="gross_profit">—</strong><small>Penjualan bersih dikurangi HPP barang terjual</small></div>
+          <div class="report-primary-metric report-primary-burden"><span>Beban stok non-penjualan</span><strong data-report="inventory_losses">—</strong><small>OUT + expired + koreksi stok turun</small></div>
+          <div class="report-primary-metric report-primary-profit"><span>Laba bersih operasional tercatat</span><strong data-report="operating_result">—</strong><small>Laba kotor dikurangi beban stok dan operasional</small></div>
+        </div>
+        <div class="report-stock-burden-breakdown" aria-label="Rincian beban stok non-penjualan">
+          <article><span>OUT manual</span><strong data-report="manual_out_cost">—</strong><small><b data-report="manual_out_quantity">—</b> unit · barang rusak, hilang, atau pemakaian internal</small></article>
+          <article><span>Barang expired</span><strong data-report="expired_loss">—</strong><small><b data-report="expired_quantity">—</b> unit · modal batch yang kedaluwarsa</small></article>
+          <article><span>Koreksi stok turun</span><strong data-report="adjustment_loss">—</strong><small><b data-report="adjustment_down_quantity">—</b> unit · selisih stock opname berkurang</small></article>
         </div>
       </article>
 
@@ -90,9 +96,9 @@
         <article class="metric-card"><span>Beban operasional tercatat</span><strong data-report="operating_expenses">—</strong><small>Biaya operasional yang belum dibatalkan</small></article>
         <article class="metric-card"><span>Modal pembelian batch periode</span><strong data-report="stock_in_cost">—</strong><small>Nilai penerimaan batch selama periode</small></article>
         <article class="metric-card"><span>Unit stok masuk periode</span><strong data-report="stock_in_quantity">—</strong><small>Jumlah kuantitas penerimaan</small></article>
-        <article class="metric-card"><span>OUT manual</span><strong data-report="manual_out_cost">—</strong><small>Modal stok keluar bukan karena penjualan</small></article>
-        <article class="metric-card"><span>Kerugian barang expired</span><strong data-report="expired_loss">—</strong><small>Modal batch yang kedaluwarsa</small></article>
-        <article class="metric-card"><span>Koreksi stok turun</span><strong data-report="adjustment_loss">—</strong><small>Nilai modal selisih stock opname turun</small></article>
+        <article class="metric-card"><span>OUT manual</span><strong data-report="manual_out_cost">—</strong><small><b data-report="manual_out_quantity">—</b> unit · barang rusak, hilang, atau pemakaian internal</small></article>
+        <article class="metric-card"><span>Kerugian barang expired</span><strong data-report="expired_loss">—</strong><small><b data-report="expired_quantity">—</b> unit · modal batch yang kedaluwarsa</small></article>
+        <article class="metric-card"><span>Koreksi stok turun</span><strong data-report="adjustment_loss">—</strong><small><b data-report="adjustment_down_quantity">—</b> unit · selisih stock opname turun</small></article>
         <article class="metric-card"><span>Margin laba kotor</span><strong data-report="gross_margin_percent">—</strong><small>Laba kotor ÷ penjualan bersih</small></article>
       </section>
 

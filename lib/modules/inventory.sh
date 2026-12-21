@@ -315,6 +315,8 @@ inventory_list() {
     fi
     rows="$(db_query "SELECT JSON_OBJECT('id',p.id,'product_code',p.product_code,'name',p.name,'price',p.price,'stock',p.stock,'min_stock',p.min_stock,
       'is_active',p.is_active,'average_cost',IF(p.average_cost IS NULL,NULL,CAST(p.average_cost AS CHAR)),
+      'last_batch_unit_cost',(SELECT CAST(h.unit_cost AS CHAR) FROM inventory_batches h WHERE h.product_id=p.id ORDER BY h.id DESC LIMIT 1),
+      'has_batch_history',EXISTS(SELECT 1 FROM inventory_batches hx WHERE hx.product_id=p.id),
       'stock_value',CAST(ROUND(COALESCE((SELECT SUM(b.quantity_remaining*b.unit_cost) FROM inventory_batches b WHERE b.product_id=p.id AND b.quantity_remaining>0),0),0) AS CHAR),
       'next_expiry',(SELECT MIN(b.expires_on) FROM inventory_batches b WHERE b.product_id=p.id AND b.quantity_remaining>0 AND b.expires_on>=CURDATE()),
       'days_to_expiry',(SELECT DATEDIFF(MIN(b.expires_on),CURDATE()) FROM inventory_batches b WHERE b.product_id=p.id AND b.quantity_remaining>0 AND b.expires_on>=CURDATE()),

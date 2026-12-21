@@ -1,4 +1,4 @@
-/* MINI POS cashier, PPN and promotions UI. All calculations remain in Bash/MySQL. */
+/* MINI MART cashier, PPN and promotions UI. All calculations remain in Bash/MySQL. */
 (() => {
   'use strict';
   document.addEventListener('DOMContentLoaded', async () => {
@@ -125,7 +125,7 @@
       try {
         const response = await api.apiRequest('products.list', { query: { status:'active' } });
         if (!Array.isArray(response.data)) throw new Error('Format daftar barang tidak valid.');
-        state.products = response.data;
+        state.products = response.data.slice().sort((a, b) => Number(b.id) - Number(a.id));
         const select = $('#promo-product'); select.replaceChildren();
         const choose = document.createElement('option'); choose.value = ''; choose.textContent = 'Pilih barang'; select.append(choose);
         state.products.forEach(product => { const option = document.createElement('option'); option.value = String(product.id); option.textContent = `${codeLabel(product.product_code, product.name)}`; select.append(option); });
@@ -148,7 +148,7 @@
     async function loadPromos() {
       try {
         const response = await api.apiRequest('promos.list', { query: { filter:'all' } });
-        state.promos = Array.isArray(response.data) ? response.data : [];
+        state.promos = (Array.isArray(response.data) ? response.data : []).slice().sort((a, b) => Number(b.id) - Number(a.id));
         promoBody.replaceChildren();
         state.promos.forEach(promo => {
           const tr = document.createElement('tr');
@@ -235,7 +235,7 @@
         receiptContent.append(node);
         return node;
       };
-      addText('receipt-brand', 'MINI POS');
+      addText('receipt-brand', 'MINI MART');
       addText('receipt-subtitle', 'POINT OF SALE  |  STRUK PEMBAYARAN');
       addText('receipt-store-note', 'BUKTI TRANSAKSI PENJUALAN');
       addReceiptRule(receiptContent);
@@ -315,7 +315,7 @@
       addReceiptRule(receiptContent);
       addText('receipt-thanks', 'TERIMA KASIH ATAS KUNJUNGAN ANDA');
       addText('receipt-footnote', 'Simpan struk ini sebagai bukti pembayaran.');
-      addText('receipt-footnote receipt-system-note', 'MINI POS  |  POINT OF SALE SYSTEM');
+      addText('receipt-footnote receipt-system-note', 'MINI MART  |  POINT OF SALE SYSTEM');
 
       if (!receiptDialog.open) {
         if (typeof receiptDialog.showModal === 'function') receiptDialog.showModal();
@@ -367,7 +367,7 @@
       const totalItems = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
       const originalTotal = items.reduce((sum, item) => sum + Number(item.original_unit_price ?? item.unit_price ?? 0) * Number(item.quantity || 0), 0);
 
-      add('MINI POS', { size: 13, bold: true, align: 'center', gap: 3 });
+      add('MINI MART', { size: 13, bold: true, align: 'center', gap: 3 });
       add('POINT OF SALE', { size: 8, bold: true, align: 'center', gap: 2 });
       add('STRUK PEMBAYARAN', { size: 8, bold: true, align: 'center', gap: 3 });
       add('BUKTI TRANSAKSI PENJUALAN', { size: 7.5, align: 'center', gap: 5 });
@@ -403,7 +403,7 @@
       rule();
       add('TERIMA KASIH ATAS KUNJUNGAN ANDA', { size: 7.3, bold: true, align: 'center', gap: 3 });
       add('Simpan struk ini sebagai bukti pembayaran.', { size: 6.8, align: 'center', gap: 2 });
-      add('MINI POS  |  POINT OF SALE SYSTEM', { size: 6.8, align: 'center', gap: 2 });
+      add('MINI MART  |  POINT OF SALE SYSTEM', { size: 6.8, align: 'center', gap: 2 });
 
       const topMargin = 18;
       const bottomMargin = 18;

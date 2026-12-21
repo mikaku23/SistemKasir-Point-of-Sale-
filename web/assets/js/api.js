@@ -1,4 +1,4 @@
-/* Shared MINI POS API client. Business logic stays in Bash. */
+/* Shared MINI MART API client. Business logic stays in Bash. */
 (() => {
   'use strict';
 

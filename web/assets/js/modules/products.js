@@ -1,4 +1,4 @@
-/* MINI POS Products UI. Business validation and data changes remain in Bash. */
+/* MINI MART Products UI. Business validation and data changes remain in Bash. */
 (() => {
   'use strict';
 
@@ -107,8 +107,9 @@
         // alongside the action parameter (see docs/PRODUCTS.md handoff).
         const response = await api.apiRequest('products.list', { query });
         if (!Array.isArray(response.data)) throw new Error('Format data daftar barang tidak valid.');
-        renderProducts(response.data);
-        setMessage(message, `${response.data.length} barang ditampilkan.`);
+        const ordered = response.data.slice().sort((a, b) => Number(b.id) - Number(a.id));
+        renderProducts(ordered);
+        setMessage(message, `${ordered.length} barang ditampilkan, ID terbaru di atas.`);
       } catch (error) {
         renderProducts([]);
         setMessage(message, error.message || 'Gagal memuat barang.', true);

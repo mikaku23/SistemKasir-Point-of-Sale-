@@ -25,6 +25,6 @@ const inventoryValueStart = reportsSh.indexOf("'current_inventory_value'", opera
 const operatingSql = reportsSh.slice(operatingStart, inventoryValueStart);
 assert(operatingStart >= 0 && inventoryValueStart > operatingStart && !/stock_in_cost|capital_batch_received|purchase_value/.test(operatingSql), 'Supplier purchases are not double-counted as an immediate operating expense');
 assert(cliReports.includes('RIWAYAT PENERIMAAN BARANG DARI SUPPLIER') && cliReports.includes('ASAL SUPPLIER PADA PENJUALAN (ALOKASI FEFO)') && cliReports.includes('ALOKASI PENJUALAN') && cliReports.includes('Penjualan teralokasi'), 'CLI supplier report details use labelled receipt and FEFO allocation blocks');
-assert(supplierHtml.includes('.suppliers-page .metric-grid + .table-panel { margin-top:30px; }'), 'Supplier summary cards and directory table have a deliberate vertical gutter');
-assert(supplierHtml.includes('margin-top:22px'), 'Supplier page retains spacing on narrow screens');
-console.log('PASS: MINI POS v5.3 supplier accounting/report/UI checks complete.');
+assert(supplierHtml.includes('.supplier-view-tabs { display:flex; gap:8px; margin:22px 0 16px; flex-wrap:wrap; }'), 'Supplier summary cards, tabs, and directory panels have a deliberate vertical gutter');
+assert(supplierHtml.includes('@media(max-width:560px)') && supplierHtml.includes('.batch-toolbar-scroll') && supplierHtml.includes('overflow-x:auto'), 'Supplier filters remain responsive and batch filter controls scroll horizontally when they exceed the panel width');
+console.log('PASS: MINI MART v6.7 supplier accounting/report/UI checks complete.');

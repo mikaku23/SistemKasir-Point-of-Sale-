@@ -1,4 +1,4 @@
-/* MINI POS Inventory UI. Stock validation/costing remains in Bash + MySQL. */
+/* MINI MART Inventory UI. Stock validation/costing remains in Bash + MySQL. */
 (() => {
   'use strict';
 
@@ -17,8 +17,17 @@
     const saveButton = document.querySelector('#inventory-save');
     const title = document.querySelector('#inventory-dialog-title');
     const selectedProduct = document.querySelector('#inventory-selected-product');
+    const productContext = document.querySelector('#inventory-product-context');
+    const salePricePanel = document.querySelector('#inventory-sale-price-panel');
+    const saleOriginal = document.querySelector('#inventory-sale-original');
+    const salePromo = document.querySelector('#inventory-sale-promo');
+    const saleFinal = document.querySelector('#inventory-sale-final');
+    const currentCostPanel = document.querySelector('#inventory-current-cost-panel');
+    const currentCostDisplay = document.querySelector('#inventory-current-cost');
+    const currentCostLabel = document.querySelector('#inventory-current-cost-label');
     const quantityField = document.querySelector('#inventory-quantity-field');
     const costField = document.querySelector('#inventory-cost-field');
+    const costHint = document.querySelector('#inventory-cost-hint');
     const targetField = document.querySelector('#inventory-target-field');
     const expiryField = document.querySelector('#inventory-expiry-field');
     const openingCostField = document.querySelector('#inventory-opening-cost-field');
@@ -141,17 +150,31 @@
       const version = ++state.requestVersion;
       setMessage(message, 'Memuat data persediaan...');
       try {
-        const response = await api.apiRequest('inventory.list', {
-          query: {
-            search: searchInput.value.trim(),
-            low_stock: lowStockInput.checked ? 1 : 0,
-          },
-        });
+        const query = {
+          search: searchInput.value.trim(),
+          low_stock: lowStockInput.checked ? 1 : 0,
+        };
+        const [inventoryResponse, productsResponse] = await Promise.all([
+          api.apiRequest('inventory.list', { query }),
+          api.apiRequest('products.list', { query: { status: 'active', ...query } }),
+        ]);
         if (version !== state.requestVersion) return;
-        if (!Array.isArray(response.data)) throw new Error('Format daftar stok dari server tidak valid.');
-        state.products = response.data;
+        if (!Array.isArray(inventoryResponse.data) || !Array.isArray(productsResponse.data)) {
+          throw new Error('Format daftar stok atau harga produk dari server tidak valid.');
+        }
+        const productsByIdFromApi = new Map(productsResponse.data.map(item => [String(item.id), item]));
+        state.products = inventoryResponse.data.map(item => {
+          const product = productsByIdFromApi.get(String(item.id)) || {};
+          return {
+            ...item,
+            price: product.price ?? item.price ?? null,
+            original_price: product.original_price ?? product.price ?? item.price ?? null,
+            final_price: product.final_price ?? product.price ?? item.price ?? null,
+            promo_percent: product.promo_percent ?? 0,
+          };
+        }).sort((a, b) => Number(b.id) - Number(a.id));
         renderProducts(state.products);
-        setMessage(message, `${formatCount(state.products.length)} produk aktif ditampilkan.`);
+        setMessage(message, `${formatCount(state.products.length)} produk aktif ditampilkan, diurutkan dari ID terbaru.`);
       } catch (error) {
         if (version !== state.requestVersion) return;
         renderProducts([]);
@@ -186,8 +209,9 @@
           query: { movement_type: historyTypeInput.value, limit: 50 },
         });
         if (!Array.isArray(response.data)) throw new Error('Format riwayat pergerakan stok tidak valid.');
-        renderHistory(response.data);
-        setMessage(historyMessage, `${formatCount(response.data.length)} pergerakan terakhir ditampilkan.`);
+        const ordered = response.data.slice().sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')) || Number(b.id || 0) - Number(a.id || 0));
+        renderHistory(ordered);
+        setMessage(historyMessage, `${formatCount(ordered.length)} pergerakan terakhir ditampilkan.`);
       } catch (error) {
         renderHistory([]);
         setMessage(historyMessage, error.message || 'Gagal memuat riwayat pergerakan stok.', true);
@@ -214,11 +238,63 @@
       }
     };
 
+    const updateAdjustmentFields = () => {
+      if (state.mode !== 'adjust') return;
+      const selected = productsById.get(String(form.elements.product_id.value));
+      const current = Number(selected?.stock || 0);
+      const target = Number(targetInput.value || current);
+      const adding = Number.isFinite(target) && target > current;
+      const reducing = Number.isFinite(target) && target < current;
+      const currentAverage = selected?.average_cost != null && Number(selected.average_cost) > 0 ? selected.average_cost : null;
+      const lastBatchCost = selected?.last_batch_unit_cost != null && Number(selected.last_batch_unit_cost) > 0 ? selected.last_batch_unit_cost : null;
+      const referenceHpp = currentAverage ?? lastBatchCost;
+      const hasHpp = referenceHpp != null;
+      const hppText = hasHpp ? rupiah(referenceHpp) : 'Belum tersedia';
+      const hppSource = currentAverage != null ? 'HPP rata/unit saat ini' : 'HPP batch terakhir';
+
+      // Always show the current HPP in the adjustment form. It is editable only
+      // when a higher target creates a new batch; reductions use original batch
+      // costs allocated by the backend and must never rewrite historical HPP.
+      costField.hidden = false;
+      costInput.disabled = !adding;
+      costInput.required = adding;
+      expiryField.hidden = !adding;
+      expiryInput.disabled = !adding;
+      if (adding) {
+        costHint.textContent = hasHpp
+          ? `${hppSource}: ${hppText}. Nilai ini diisi otomatis dan dapat diubah untuk batch tambahan.`
+          : 'HPP rata/unit belum tersedia. Masukkan modal per unit berdasarkan bukti perolehan untuk batch tambahan.';
+        helpText.textContent = `Stok bertambah ${formatCount(target - current)} unit. Sistem membuat batch tambahan; batch lama tidak diubah.`;
+      } else if (reducing) {
+        costHint.textContent = `${hppSource}: ${hppText}. Koreksi turun memakai HPP historis dari batch yang dialokasikan; nilai ini hanya referensi.`;
+        helpText.textContent = `Stok berkurang ${formatCount(current - target)} unit. Sistem memakai alokasi batch dan HPP historis; modal batch lama tidak diubah.`;
+      } else {
+        costHint.textContent = `${hppSource}: ${hppText}. Kolom ini hanya informasi karena target stok belum berubah.`;
+        helpText.textContent = 'Target sama dengan stok saat ini berarti tidak ada perubahan dan tidak akan membuat adjustment.';
+      }
+    };
+
     const openDialog = (product, mode) => {
       state.mode = mode;
       form.reset();
       form.elements.product_id.value = String(product.id);
-      selectedProduct.textContent = `${codeLabel(product.product_code, product.name)} · stok saat ini ${codeValue(product.stock)}`;
+      selectedProduct.textContent = `${codeLabel(product.product_code, product.name)} · stok saat ini ${codeValue(product.stock)} unit`;
+      const originalPrice = product.price ?? product.original_price;
+      const finalPrice = product.final_price ?? originalPrice;
+      const promoPercent = Number(product.promo_percent || 0);
+      const saleText = originalPrice == null ? 'Harga jual belum tersedia' : `Harga jual ${rupiah(originalPrice)}; harga akhir setelah promo ${rupiah(finalPrice)}.`;
+      const currentAverageCost = product.average_cost != null && Number(product.average_cost) > 0 ? product.average_cost : null;
+      const lastBatchUnitCost = product.last_batch_unit_cost != null && Number(product.last_batch_unit_cost) > 0 ? product.last_batch_unit_cost : null;
+      const currentHppReference = currentAverageCost ?? lastBatchUnitCost;
+      const currentHppText = currentHppReference == null ? 'Belum tervaluasi' : `${rupiah(currentHppReference)} / unit`;
+      currentCostLabel.textContent = currentAverageCost != null ? 'HPP rata/unit saat ini' : lastBatchUnitCost != null ? 'HPP batch terakhir (referensi historis)' : 'HPP rata/unit saat ini';
+      salePricePanel.hidden = mode !== 'add';
+      currentCostPanel.hidden = mode !== 'adjust';
+      saleOriginal.textContent = originalPrice == null ? 'Belum diatur' : rupiah(originalPrice);
+      salePromo.textContent = `${promoPercent.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`;
+      saleFinal.textContent = finalPrice == null ? 'Belum tersedia' : rupiah(finalPrice);
+      currentCostDisplay.textContent = currentHppText;
+      productContext.textContent = mode === 'add' ? `${saleText} Modal yang dimasukkan menjadi harga perolehan batch baru; harga jual produk tidak berubah.` : `Target stok dibandingkan dengan stok saat ini. ${saleText} Modal batch lama tetap memakai HPP historis.`;
       setMessage(formMessage, '');
       quantityField.hidden = mode === 'adjust';
       costField.hidden = !(mode === 'add' || mode === 'adjust');
@@ -238,28 +314,51 @@
       expiryInput.disabled = !(mode === 'add' || mode === 'adjust' || mode === 'opening');
       openingCostInput.disabled = mode !== 'opening';
       expiryInput.value = '365';
+      targetInput.value = String(product.stock);
+      const currentAverage = product.average_cost != null && Number(product.average_cost) > 0 ? product.average_cost : null;
+      const lastBatchCost = product.last_batch_unit_cost != null && Number(product.last_batch_unit_cost) > 0 ? product.last_batch_unit_cost : null;
+      const suggestedHpp = currentAverage ?? lastBatchCost;
+      const suggestedCost = suggestedHpp == null ? '' : String(Math.round(Number(suggestedHpp)));
+      const hasPreviousHpp = suggestedCost !== '';
+      const hppSource = currentAverage != null ? 'HPP rata/unit saat ini' : 'HPP batch terakhir';
+      costInput.value = (mode === 'add' || mode === 'adjust') ? suggestedCost : '';
+      costHint.textContent = '';
+      const costLabel = document.querySelector('#inventory-cost-label');
 
       if (mode === 'add') {
+        if (costLabel) costLabel.textContent = 'Harga modal per unit (Rupiah)';
+        costInput.disabled = false;
+        costInput.required = true;
+        costHint.textContent = hasPreviousHpp
+          ? `${hppSource}: ${rupiah(suggestedHpp)}. Nilai ini diisi otomatis dan dapat diubah sesuai bukti pembelian.`
+          : `Harga penjualan/asli: ${originalPrice == null ? 'Belum diatur' : rupiah(originalPrice)}. Ini hanya referensi harga jual, bukan harga modal pembelian.`;
         title.textContent = 'Stok Masuk (IN)';
-        helpText.textContent = 'Pilih supplier dari data pemasok, lalu masukkan jumlah, modal, dan masa berlaku. Setiap penerimaan membentuk batch yang dapat ditelusuri ke supplier. Penjualan memakai FEFO.';
+        helpText.textContent = 'Pilih supplier dari data pemasok, lalu masukkan jumlah, modal beli per unit, dan masa berlaku. Harga jual/akhir produk di atas hanya informasi dan tidak otomatis menjadi harga modal.';
         document.querySelector('#inventory-dialog-kicker').textContent = 'PURCHASE RECEIPT';
         saveButton.textContent = 'Catat Stok Masuk';
       } else if (mode === 'opening') {
+        costHint.textContent = '';
         title.textContent = 'Valuasi Saldo Stok Lama';
         helpText.textContent = 'Untuk stok yang sudah ada sebelum batch tracking. Jumlah tidak ditambah; sistem hanya membuat batch pembuka dengan modal dan masa berlaku yang kamu catat.';
         document.querySelector('#inventory-dialog-kicker').textContent = 'OPENING STOCK VALUATION';
         saveButton.textContent = 'Simpan Valuasi';
       } else if (mode === 'issue') {
+        costHint.textContent = '';
         title.textContent = 'Stok Keluar Manual (OUT)';
         helpText.textContent = 'Gunakan untuk barang rusak, hilang, atau pemakaian internal. Batch dengan tanggal kedaluwarsa terdekat dikeluarkan lebih dahulu (FEFO).';
         document.querySelector('#inventory-dialog-kicker').textContent = 'MANUAL STOCK ISSUE';
         saveButton.textContent = 'Catat Stok Keluar';
       } else {
         title.textContent = 'Penyesuaian Stok (ADJUSTMENT)';
-        helpText.textContent = 'Isi jumlah stok fisik yang benar (target akhir), bukan selisih. Alasan koreksi wajib dicatat.';
+        helpText.textContent = 'Nilai target otomatis diawali stok saat ini. Jika tidak diubah, tidak ada adjustment yang disimpan. Jika diturunkan, sistem memakai HPP historis; jika dinaikkan, sistem membuat batch tambahan dengan modal per unit yang dapat diedit.';
         document.querySelector('#inventory-dialog-kicker').textContent = 'PHYSICAL STOCK COUNT';
         saveButton.textContent = 'Simpan Penyesuaian';
-        targetInput.value = String(product.stock);
+        if (costLabel) costLabel.textContent = 'Harga modal per unit (Rupiah)';
+        costInput.value = suggestedCost;
+        costHint.textContent = hasPreviousHpp
+          ? `${hppSource}: ${rupiah(suggestedHpp)}. Nilai ini menjadi isian awal dan hanya dipakai bila stok target bertambah.`
+          : 'HPP rata/unit saat ini belum tersedia. Modal baru wajib diisi jika stok target ditambah.';
+        updateAdjustmentFields();
       }
       dialog.showModal();
     };
@@ -275,6 +374,8 @@
       if (state.mode === 'adjust') {
         const target = integerValue(targetInput.value);
         if (target === null || target > 4294967295n) return { error: 'Stok target harus integer 0 sampai 4294967295.' };
+        const current = integerValue(productsById.get(String(productId))?.stock);
+        if (current !== null && target === current) return { noop: true };
         if (!notes) return { error: 'Alasan penyesuaian wajib diisi.' };
         if (state.mode === 'adjust' && Number(target) > Number(productsById.get(String(productId))?.stock || 0)) {
           const unitCost = integerValue(costInput.value);
@@ -361,6 +462,7 @@
     });
 
     document.querySelector('#inventory-cancel').addEventListener('click', () => dialog.close());
+    targetInput.addEventListener('input', updateAdjustmentFields);
     dialog.addEventListener('click', event => {
       if (event.target === dialog) dialog.close();
     });
@@ -369,6 +471,11 @@
       event.preventDefault();
       if (state.busy) return;
       const request = requestPayload();
+      if (request.noop) {
+        dialog.close();
+        setMessage(message, 'Stok tidak berubah. Tidak ada adjustment yang dicatat.');
+        return;
+      }
       if (request.error) {
         setMessage(formMessage, request.error, true);
         return;
