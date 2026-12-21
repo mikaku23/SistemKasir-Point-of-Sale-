@@ -26,7 +26,13 @@ cli_main_menu() {
             3)
                 if declare -F cli_transactions_menu >/dev/null 2>&1; then cli_transactions_menu; else printf 'CLI Transactions belum dimuat.\n' >&2; fi
                 ;;
-            4) printf 'Modul History dikerjakan Hasan dan belum dimuat.\n' ;;
+            4)
+                if declare -F cli_history_menu >/dev/null 2>&1; then
+                   cli_history_menu
+                else
+                    printf 'CLI History belum dimuat. Periksa cli/modules/history.sh.\n' >&2
+                fi
+                ;;
             5) printf 'Modul Reports dikerjakan Haikal dan belum dimuat.\n' ;;
             0) printf 'Logout berhasil.\n'; return 0 ;;
             *) printf 'Pilihan tidak dikenal.\n' >&2 ;;

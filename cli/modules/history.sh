@@ -18,12 +18,12 @@ cli_history__render_list() {
         return 0
     fi
 
-    printf '\n%-5s %-28s %-12s %-14s %-14s %-14s\n' \
+    printf '\n%-5s %-40s %-12s %-14s %-14s %-14s\n' \
         'ID' 'INVOICE' 'KASIR' 'TOTAL' 'DIBAYAR' 'KEMBALIAN'
     printf '%s\n' '---------------------------------------------------------------------------------------------'
 
     while IFS=$'\t' read -r id invoice user total paid change; do
-        printf '%-5s %-28.28s %-12s %-14s %-14s %-14s\n' \
+        printf '%-5s %-40s %-12s %-14s %-14s %-14s\n' \
             "$id" "$invoice" "$user" "$total" "$paid" "$change"
     done < <(
         jq -r '.[] | [
