@@ -5,9 +5,9 @@
 # Never commit config/database.conf; it is excluded by .gitignore.
 
 [client]
-host=localhost
+host=127.0.0.1
 port=3306
 user=mini_pos_app
-password=CHANGE_ME_BEFORE_USE
+password=Haliqksp123
 database=mini_pos
 default-character-set=utf8mb4
