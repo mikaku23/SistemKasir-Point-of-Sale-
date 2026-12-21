@@ -20,10 +20,10 @@ valuation batches may keep supplier_id NULL. Supplier deletion is soft-delete.
 HELP
 }
 case "$MODE" in --check|--apply) ;; -h|--help) usage; exit 0 ;; *) usage >&2; exit 2 ;; esac
-for command_name in mariadb mariadb-dump; do command -v "$command_name" >/dev/null 2>&1 || { echo "ERROR: $command_name belum terpasang." >&2; exit 1; }; done
+for command_name in mysql mysqldump; do command -v "$command_name" >/dev/null 2>&1 || { echo "ERROR: $command_name belum terpasang." >&2; exit 1; }; done
 if [[ "$MODE" == '--apply' && "$EUID" -ne 0 ]]; then sudo -v; fi
 SUDO=(); [[ "$EUID" -eq 0 ]] || SUDO=(sudo)
-admin() { "${SUDO[@]}" mariadb --no-defaults --protocol=SOCKET --disable-ssl "$@"; }
+admin() { "${SUDO[@]}" mysql --no-defaults --protocol=SOCKET --ssl-mode=DISABLED "$@"; }
 scalar() { admin --batch --skip-column-names --execute="$1" "$DB_NAME"; }
 DB_EXISTS="$(admin --batch --skip-column-names --execute="SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name='${DB_NAME}'")"
 [[ "$DB_EXISTS" == 1 ]] || { echo "ERROR: database $DB_NAME tidak ditemukan." >&2; exit 1; }
@@ -49,7 +49,7 @@ if [[ "$MODE" == '--check' ]]; then echo 'STATUS: struktur supplier v5.0 belum l
 umask 077; mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
 STAMP="$(date +%Y%m%d_%H%M%S)"; BACKUP="$BACKUP_DIR/${DB_NAME}_before_v5_supplier_${STAMP}.sql"
 echo "Membuat backup database: $BACKUP"
-"${SUDO[@]}" mariadb-dump --no-defaults --protocol=SOCKET --disable-ssl --single-transaction --routines --triggers --events "$DB_NAME" > "$BACKUP"
+"${SUDO[@]}" mysqldump --no-defaults --protocol=SOCKET --ssl-mode=DISABLED --single-transaction --routines --triggers --events "$DB_NAME" > "$BACKUP"
 [[ -s "$BACKUP" ]] || { echo 'ERROR: backup kosong; migrasi dibatalkan.' >&2; exit 1; }
 chmod 600 "$BACKUP"; echo 'Backup berhasil.'
 
