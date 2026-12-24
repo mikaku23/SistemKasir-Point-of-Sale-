@@ -10,7 +10,7 @@ for dependency in jq openssl; do
     }
 done
 
-printf '=== MINI POS — Setup Admin awal ===\n'
+printf '=== MINI MART — Setup Admin awal ===\n'
 if ! db_ping; then
     printf 'Koneksi database gagal. Periksa config/database.conf dan MySQL Client.\n' >&2
     exit 1

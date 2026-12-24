@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Safely add supplier master data and supplier traceability to existing MINI POS v4.x DB.
+# Safely add supplier master data and supplier traceability to existing MINI MART v4.x DB.
 set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 DB_NAME='mini_pos'
@@ -8,7 +8,7 @@ BACKUP_DIR="${HOME}/mini-pos-backups"
 
 usage() {
   cat <<'HELP'
-MINI POS database upgrade helper (v5.0 — Supplier)
+MINI MART database upgrade helper (v5.0 — Supplier)
 
 Usage:
   bash bin/upgrade-db-v5.sh --check   Inspect supplier schema without changes.
@@ -20,10 +20,10 @@ valuation batches may keep supplier_id NULL. Supplier deletion is soft-delete.
 HELP
 }
 case "$MODE" in --check|--apply) ;; -h|--help) usage; exit 0 ;; *) usage >&2; exit 2 ;; esac
-for command_name in mysql mysqldump; do command -v "$command_name" >/dev/null 2>&1 || { echo "ERROR: $command_name belum terpasang." >&2; exit 1; }; done
+for command_name in mariadb mariadb-dump; do command -v "$command_name" >/dev/null 2>&1 || { echo "ERROR: $command_name belum terpasang." >&2; exit 1; }; done
 if [[ "$MODE" == '--apply' && "$EUID" -ne 0 ]]; then sudo -v; fi
 SUDO=(); [[ "$EUID" -eq 0 ]] || SUDO=(sudo)
-admin() { "${SUDO[@]}" mysql --no-defaults --protocol=SOCKET --ssl-mode=DISABLED "$@"; }
+admin() { "${SUDO[@]}" mariadb --no-defaults --protocol=SOCKET --disable-ssl "$@"; }
 scalar() { admin --batch --skip-column-names --execute="$1" "$DB_NAME"; }
 DB_EXISTS="$(admin --batch --skip-column-names --execute="SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name='${DB_NAME}'")"
 [[ "$DB_EXISTS" == 1 ]] || { echo "ERROR: database $DB_NAME tidak ditemukan." >&2; exit 1; }
@@ -42,14 +42,14 @@ printf 'Tabel suppliers           : %s/1\n' "$SUPPLIER_TABLE"
 printf 'Kolom inventory_batches   : %s/1\n' "$SUPPLIER_COL"
 printf 'Index supplier batch      : %s/1\n' "$SUPPLIER_INDEX"
 printf 'Foreign key supplier      : %s/1\n' "$SUPPLIER_FK"
-printf 'Target aplikasi           : MINI POS %s\n' "$(tr -d '\r\n' < "$ROOT_DIR/VERSION")"
+printf 'Target aplikasi           : MINI MART %s\n' "$(tr -d '\r\n' < "$ROOT_DIR/VERSION")"
 if [[ "$COMPONENTS" == 4 ]]; then echo 'STATUS: struktur supplier v5.0 sudah lengkap.'; exit 0; fi
 if [[ "$MODE" == '--check' ]]; then echo 'STATUS: struktur supplier v5.0 belum lengkap.'; echo 'Jalankan --apply untuk backup dan menerapkan komponen yang belum ada.'; exit 0; fi
 
 umask 077; mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
 STAMP="$(date +%Y%m%d_%H%M%S)"; BACKUP="$BACKUP_DIR/${DB_NAME}_before_v5_supplier_${STAMP}.sql"
 echo "Membuat backup database: $BACKUP"
-"${SUDO[@]}" mysqldump --no-defaults --protocol=SOCKET --ssl-mode=DISABLED --single-transaction --routines --triggers --events "$DB_NAME" > "$BACKUP"
+"${SUDO[@]}" mariadb-dump --no-defaults --protocol=SOCKET --disable-ssl --single-transaction --routines --triggers --events "$DB_NAME" > "$BACKUP"
 [[ -s "$BACKUP" ]] || { echo 'ERROR: backup kosong; migrasi dibatalkan.' >&2; exit 1; }
 chmod 600 "$BACKUP"; echo 'Backup berhasil.'
 

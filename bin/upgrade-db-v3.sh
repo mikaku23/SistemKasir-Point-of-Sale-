@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Safely upgrade an existing MINI POS database to the schema required by v3.0.
+# Safely upgrade an existing MINI MART database to the schema required by v3.0.
 # Uses local MariaDB administrator access over Unix socket, as on Ubuntu.
 set -Eeuo pipefail
 
@@ -12,7 +12,7 @@ MODE="${1:---help}"
 
 usage() {
     cat <<'EOF'
-MINI POS database upgrade helper (v3.0)
+MINI MART database upgrade helper (v3.0)
 
 Usage:
   bash bin/upgrade-db-v3.sh --check   Inspect database only; do not modify it.
@@ -33,9 +33,9 @@ case "$MODE" in
     *) usage >&2; exit 2 ;;
 esac
 
-for command_name in mysql mysqldump; do
+for command_name in mariadb mariadb-dump; do
     if ! command -v "$command_name" >/dev/null 2>&1; then
-        printf 'ERROR: perintah %s tidak ditemukan. Pastikan mysql-client sudah terpasang.\n' "$command_name" >&2
+        printf 'ERROR: perintah %s tidak ditemukan. Pasang mariadb-client terlebih dahulu.\n' "$command_name" >&2
         exit 1
     fi
 done
@@ -53,7 +53,7 @@ if [[ "$EUID" -ne 0 ]]; then
 fi
 
 admin() {
-    "${SUDO[@]}" mysql --no-defaults --protocol=SOCKET --ssl-mode=DISABLED "$@"
+    "${SUDO[@]}" mariadb --no-defaults --protocol=SOCKET --disable-ssl "$@"
 }
 
 scalar() {
@@ -69,7 +69,7 @@ fi
 
 BASE_COUNT="$(scalar "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${DB_NAME}' AND table_type='BASE TABLE' AND table_name IN ('users','products','transactions','transaction_details','stock_movements')")"
 if [[ "$BASE_COUNT" != "5" ]]; then
-    printf 'ERROR: tabel dasar MINI POS tidak lengkap (%s/5). Tidak ada migrasi dijalankan.\n' "$BASE_COUNT" >&2
+    printf 'ERROR: tabel dasar MINI MART tidak lengkap (%s/5). Tidak ada migrasi dijalankan.\n' "$BASE_COUNT" >&2
     exit 1
 fi
 
@@ -95,7 +95,7 @@ printf 'Database            : %s\n' "$DB_NAME"
 printf 'Tabel dasar         : %s/5\n' "$BASE_COUNT"
 printf 'Komponen costing v1 : %s/%s\n' "$V1_COUNT" "$V1_EXPECTED"
 printf 'Komponen batch v2   : %s/%s\n' "$V2_COUNT" "$V2_EXPECTED"
-printf 'Target aplikasi     : MINI POS %s\n' "$(tr -d '\r\n' < "$ROOT_DIR/VERSION" 2>/dev/null || echo '3.0.0')"
+printf 'Target aplikasi     : MINI MART %s\n' "$(tr -d '\r\n' < "$ROOT_DIR/VERSION" 2>/dev/null || echo '3.0.0')"
 
 if [[ "$V1_COUNT" != "0" && "$V1_COUNT" != "$V1_EXPECTED" ]]; then
     echo 'ERROR: struktur migrasi v1 terdeteksi sebagian. Helper berhenti untuk mencegah ALTER TABLE berulang.' >&2
@@ -120,13 +120,13 @@ NEED_V2=0
 [[ "$V2_COUNT" == "$V2_EXPECTED" ]] || NEED_V2=1
 
 if [[ "$NEED_V1" == "0" && "$NEED_V2" == "0" ]]; then
-    echo 'STATUS: database sudah memiliki struktur v2 yang dibutuhkan MINI POS v3.0.'
+    echo 'STATUS: database sudah memiliki struktur v2 yang dibutuhkan MINI MART v3.0.'
     echo 'Tidak ada migrasi yang perlu dijalankan.'
     exit 0
 fi
 
 if [[ "$MODE" == "--check" ]]; then
-    echo 'STATUS: database belum lengkap untuk MINI POS v3.0.'
+    echo 'STATUS: database belum lengkap untuk MINI MART v3.0.'
     [[ "$NEED_V1" == "0" ]] || echo 'Perlu: migrasi v1 costing + operating expenses.'
     [[ "$NEED_V2" == "0" ]] || echo 'Perlu: migrasi v2 batch + pajak + promosi.'
     echo 'Jalankan dengan --apply untuk membuat backup dan menerapkan migrasi yang hilang.'
@@ -144,7 +144,7 @@ BACKUP_FILE="$BACKUP_DIR/${DB_NAME}_before_v3_upgrade_${STAMP}.sql"
 
 echo
 echo "Membuat backup database: $BACKUP_FILE"
-"${SUDO[@]}" mysqldump --no-defaults --protocol=SOCKET --ssl-mode=DISABLED \
+"${SUDO[@]}" mariadb-dump --no-defaults --protocol=SOCKET --disable-ssl \
     --single-transaction --routines --triggers --events "$DB_NAME" > "$BACKUP_FILE"
 if [[ ! -s "$BACKUP_FILE" ]]; then
     echo 'ERROR: backup kosong. Migrasi dibatalkan.' >&2
@@ -199,6 +199,6 @@ echo
 echo '=== Produk dengan stok positif yang perlu pemeriksaan batch/HPP ==='
 admin --table --execute="SELECT id, product_code, name, stock, average_cost FROM products WHERE stock > 0 AND average_cost IS NULL ORDER BY id" "$DB_NAME"
 echo
-echo 'SELESAI: struktur database untuk MINI POS v3.0 telah diverifikasi.'
+echo 'SELESAI: struktur database untuk MINI MART v3.0 telah diverifikasi.'
 echo "Backup: $BACKUP_FILE"
 echo 'Catatan: valuasi stok lama harus dilakukan lewat menu Pengelolaan Stok → Valuasi saldo stok lama. Jangan menebak modal atau tanggal kedaluwarsa.'

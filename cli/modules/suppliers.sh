@@ -1,5 +1,5 @@
 #!/bin/bash
-# MINI POS v5.0 — Supplier CLI. Data rules live in lib/modules/suppliers.sh.
+# MINI MART v5.0 — Supplier CLI. Data rules live in lib/modules/suppliers.sh.
 [[ "${_MINI_POS_CLI_SUPPLIERS_LOADED:-0}" == "1" ]] && return 0
 _MINI_POS_CLI_SUPPLIERS_LOADED=1
 if ! declare -F mini_pos_format_idr >/dev/null 2>&1; then

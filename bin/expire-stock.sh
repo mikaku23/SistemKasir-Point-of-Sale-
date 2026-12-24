@@ -1,11 +1,11 @@
 #!/bin/bash
-# MINI POS scheduled expiry sweep. Safe to call manually or from cron.
+# MINI MART scheduled expiry sweep. Safe to call manually or from cron.
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/lib/bootstrap.sh"
 
 if ! db_ping; then
-    printf 'Database MINI POS tidak dapat dihubungi. Periksa config/database.conf.\n' >&2
+    printf 'Database MINI MART tidak dapat dihubungi. Periksa config/database.conf.\n' >&2
     exit 1
 fi
 

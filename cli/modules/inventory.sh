@@ -1,5 +1,5 @@
 #!/bin/bash
-# MINI POS - Inventory CLI interface (owner: Rafis).
+# MINI MART - Inventory CLI interface (owner: Rafis).
 # This layer only collects terminal input and renders JSON from business logic.
 [[ "${_MINI_POS_CLI_INVENTORY_LOADED:-0}" == "1" ]] && return 0
 

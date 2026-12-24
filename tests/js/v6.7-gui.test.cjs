@@ -30,7 +30,7 @@ assert.match(inventoryJs, /Koreksi turun memakai HPP historis dari batch yang di
 assert.match(inventoryJs, /unit_cost: Number\(unitCost\)/);
 assert.match(inventoryBackend, /'last_batch_unit_cost'/);
 assert.match(inventoryBackend, /'has_batch_history'/);
-assert.match(installer, /v6\.7\.0/);
-assert.match(deployer, /v6\.7\.0/);
-assert.equal(fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim(), '6.7.0');
+assert.match(installer, /v6\.7\.1/);
+assert.match(deployer, /v6\.7\.1/);
+assert.equal(fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim(), '6.7.1');
 console.log('PASS: MINI MART v6.7 supplier defaults, horizontal batch filters, batch-detail access, IN/ADJUST HPP prefill and GUI release checks complete.');

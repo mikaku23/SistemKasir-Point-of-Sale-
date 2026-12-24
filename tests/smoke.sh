@@ -15,6 +15,7 @@ for file in "${files[@]}"; do
 done
 
 bash tests/bootstrap_smoke.sh
+bash tests/cli_branding_v6_7_1.sh
 bash tests/modules/core.sh
 bash tests/modules/products.sh
 bash tests/modules/suppliers.sh

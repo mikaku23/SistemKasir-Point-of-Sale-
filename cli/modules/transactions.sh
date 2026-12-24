@@ -80,7 +80,7 @@ cli_transactions__print_receipt() {
     }
     item_count="$(jq '.items|length' <<< "$detail")"
     printf '\n+--------------------------------------------------------------+\n'
-    printf '|                         MINI POS                             |\n'
+    printf '|                         MINI MART                             |\n'
     printf '|                    BUKTI PEMBAYARAN                          |\n'
     printf '+--------------------------------------------------------------+\n'
     printf 'Invoice : %s\n' "$(mini_pos_code_value "$(jq -r '.invoice_number // 0' <<< "$detail")")"

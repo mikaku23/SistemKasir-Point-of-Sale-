@@ -8,7 +8,7 @@ TARGET_INPUT="${1:-}"
 
 usage() {
     echo "Usage: bash bin/install-ubuntu-source.sh /home/USER/SistemKasir-Point-of-Sale"
-    echo 'Run this script from an extracted MINI_MART_v6.7_UBUNTU_GUI package.'
+    echo 'Run this script from an extracted MINI_MART_v6.7.1_UBUNTU_FINAL package.'
 }
 
 if [[ -z "$TARGET_INPUT" ]]; then
@@ -27,7 +27,7 @@ if [[ "$TARGET_DIR" == "$SOURCE_DIR" ]]; then
 fi
 if [[ ! -f "$TARGET_DIR/config/database.conf" ]]; then
     echo "ERROR: $TARGET_DIR/config/database.conf tidak ditemukan." >&2
-    echo 'Pulihkan config/database.conf dari backup lama sebelum memasang source v6.7.0.' >&2
+    echo 'Pulihkan config/database.conf dari backup lama sebelum memasang source v6.7.1.' >&2
     exit 1
 fi
 
@@ -58,7 +58,7 @@ chmod +x "$TARGET_DIR/bin/pos.sh" "$TARGET_DIR/bin/setup.sh" \
     "$TARGET_DIR/bin/install-ubuntu-source.sh" "$TARGET_DIR/bin/deploy-web-ubuntu.sh" "$TARGET_DIR/cgi-bin/api.cgi"
 
 echo
-echo 'SOURCE MINI MART v6.7.0 BERHASIL DIPASANG.'
+echo 'SOURCE MINI MART v6.7.1 BERHASIL DIPASANG.'
 echo "Folder proyek : $TARGET_DIR"
 echo "Backup source : $SOURCE_BACKUP"
 echo 'config/database.conf, storage/sessions, dan .git dipertahankan.'
@@ -67,5 +67,5 @@ echo 'Langkah berikutnya:'
 echo "  cd '$TARGET_DIR'"
 echo '  bash tests/smoke.sh'
 echo '  bash bin/deploy-web-ubuntu.sh /var/www/mini-pos'
-echo 'Database: v6.7 GUI-only tidak mengubah schema atau logika CLI. Database v6.x yang sudah digunakan tidak perlu migrasi ulang.'
+echo 'Database: v6.7.1 branding patch tidak mengubah schema atau logika CLI. Database v6.x yang sudah digunakan tidak perlu migrasi ulang.'
 echo 'Jika database belum pernah dimigrasikan ke format kode v6.0, baca docs/UBUNTU_UPGRADE_V6.md dan jalankan helper hanya bila --check menyatakan perlu.'

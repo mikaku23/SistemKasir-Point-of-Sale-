@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MINI POS v6.0 — automatically standardize product, supplier, invoice and batch codes.
+# MINI MART v6.0 — automatically standardize product, supplier, invoice and batch codes.
 # Keeps all existing rows and references. The --apply path is repeat-safe after partial DDL.
 set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -9,7 +9,7 @@ BACKUP_DIR="${HOME}/mini-pos-backups"
 
 usage() {
   cat <<'HELP'
-MINI POS database upgrade helper — v6.0 automatic entity codes
+MINI MART database upgrade helper — v6.0 automatic entity codes
 
 Usage:
   bash bin/upgrade-db-v6.sh --check
@@ -30,12 +30,12 @@ three digits of the related product/supplier IDs as specified by the project.
 HELP
 }
 case "$MODE" in --check|--apply) ;; -h|--help) usage; exit 0 ;; *) usage >&2; exit 2 ;; esac
-for command_name in mysql mysqldump; do
+for command_name in mariadb mariadb-dump; do
   command -v "$command_name" >/dev/null 2>&1 || { echo "ERROR: ${command_name} belum terpasang." >&2; exit 1; }
 done
 if [[ "$MODE" == '--apply' && "$EUID" -ne 0 ]]; then sudo -v; fi
 SUDO=(); [[ "$EUID" -eq 0 ]] || SUDO=(sudo)
-admin() { "${SUDO[@]}" mysql --no-defaults --protocol=SOCKET --ssl-mode=DISABLED "$@"; }
+admin() { "${SUDO[@]}" mariadb --no-defaults --protocol=SOCKET --disable-ssl "$@"; }
 scalar() { admin --batch --skip-column-names --execute="$1" "$DB_NAME"; }
 
 DB_EXISTS="$(admin --batch --skip-column-names --execute="SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name='${DB_NAME}'")"
@@ -55,13 +55,13 @@ read_schema_state() {
   BATCH_NOT_NULL=0; TOKEN_NOT_NULL=0
   [[ "$BATCH_COL" == 1 ]] && BATCH_NOT_NULL="$(column_not_null inventory_batches batch_code)"
   [[ "$TOKEN_COL" == 1 ]] && TOKEN_NOT_NULL="$(column_not_null transactions checkout_token)"
-  PRODUCT_BAD="$(scalar "SELECT COUNT(*) FROM products WHERE BINARY product_code <> BINARY CONCAT('BRG-',DATE_FORMAT(created_at,'%y'),'-',CASE WHEN CHAR_LENGTH(CAST(id AS CHAR))<3 THEN LPAD(CAST(id AS CHAR),3,'0') ELSE CAST(id AS CHAR) END) OR product_code IS NULL OR product_code=''")"
-  SUPPLIER_BAD="$(scalar "SELECT COUNT(*) FROM suppliers WHERE BINARY supplier_code <> BINARY CONCAT('SUP-',DATE_FORMAT(created_at,'%y'),'-',CASE WHEN CHAR_LENGTH(CAST(id AS CHAR))<3 THEN LPAD(CAST(id AS CHAR),3,'0') ELSE CAST(id AS CHAR) END) OR supplier_code IS NULL OR supplier_code=''")"
-  INVOICE_BAD="$(scalar "SELECT COUNT(*) FROM transactions WHERE invoice_number IS NULL OR BINARY invoice_number NOT REGEXP BINARY CONCAT('^INV-',DATE_FORMAT(created_at,'%y%m%d'),'-',CASE WHEN CHAR_LENGTH(CAST(id AS CHAR))<4 THEN LPAD(CAST(id AS CHAR),4,'0') ELSE CAST(id AS CHAR) END,'-[0-9]{3}$')")"
-  SNAPSHOT_BAD="$(scalar "SELECT COUNT(*) FROM transaction_details td JOIN products p ON p.id=td.product_id WHERE BINARY td.product_code_snapshot<>BINARY p.product_code")"
+  PRODUCT_BAD="$(scalar "SELECT COUNT(*) FROM products WHERE product_code <> CONCAT('BRG-',DATE_FORMAT(created_at,'%y'),'-',CASE WHEN CHAR_LENGTH(CAST(id AS CHAR))<3 THEN LPAD(CAST(id AS CHAR),3,'0') ELSE CAST(id AS CHAR) END) OR product_code IS NULL OR product_code=''")"
+  SUPPLIER_BAD="$(scalar "SELECT COUNT(*) FROM suppliers WHERE supplier_code <> CONCAT('SUP-',DATE_FORMAT(created_at,'%y'),'-',CASE WHEN CHAR_LENGTH(CAST(id AS CHAR))<3 THEN LPAD(CAST(id AS CHAR),3,'0') ELSE CAST(id AS CHAR) END) OR supplier_code IS NULL OR supplier_code=''")"
+  INVOICE_BAD="$(scalar "SELECT COUNT(*) FROM transactions WHERE invoice_number IS NULL OR invoice_number NOT REGEXP CONCAT('^INV-',DATE_FORMAT(created_at,'%y%m%d'),'-',CASE WHEN CHAR_LENGTH(CAST(id AS CHAR))<4 THEN LPAD(CAST(id AS CHAR),4,'0') ELSE CAST(id AS CHAR) END,'-[0-9]{3}$')")"
+  SNAPSHOT_BAD="$(scalar "SELECT COUNT(*) FROM transaction_details td JOIN products p ON p.id=td.product_id WHERE td.product_code_snapshot<>p.product_code")"
   BATCH_BAD=1
   if [[ "$BATCH_COL" == 1 ]]; then
-    BATCH_BAD="$(scalar "SELECT COUNT(*) FROM inventory_batches b WHERE BINARY b.batch_code <> BINARY CONCAT('BATCH-',CASE WHEN CHAR_LENGTH(CAST(b.id AS CHAR))<4 THEN LPAD(CAST(b.id AS CHAR),4,'0') ELSE CAST(b.id AS CHAR) END,'-',RIGHT(CONCAT('000',CAST(b.product_id AS CHAR)),3),'-',CASE WHEN b.supplier_id IS NULL THEN '000' ELSE RIGHT(CONCAT('000',CAST(b.supplier_id AS CHAR)),3) END,'-',DATE_FORMAT(b.received_at,'%y%m%d')) OR b.batch_code IS NULL OR b.batch_code=''")"
+    BATCH_BAD="$(scalar "SELECT COUNT(*) FROM inventory_batches b WHERE b.batch_code <> CONCAT('BATCH-',CASE WHEN CHAR_LENGTH(CAST(b.id AS CHAR))<4 THEN LPAD(CAST(b.id AS CHAR),4,'0') ELSE CAST(b.id AS CHAR) END,'-',RIGHT(CONCAT('000',CAST(b.product_id AS CHAR)),3),'-',CASE WHEN b.supplier_id IS NULL THEN '000' ELSE RIGHT(CONCAT('000',CAST(b.supplier_id AS CHAR)),3) END,'-',DATE_FORMAT(b.received_at,'%y%m%d')) OR b.batch_code IS NULL OR b.batch_code=''")"
   fi
   TOKEN_NULLS=1
   if [[ "$TOKEN_COL" == 1 ]]; then TOKEN_NULLS="$(scalar "SELECT COUNT(*) FROM transactions WHERE checkout_token IS NULL OR checkout_token=''")"; fi
@@ -80,7 +80,7 @@ printf 'Invoice belum sesuai           : %s\n' "$INVOICE_BAD"
 printf 'Snapshot kode barang lama      : %s\n' "$SNAPSHOT_BAD"
 printf 'Kode batch belum sesuai        : %s\n' "$BATCH_BAD"
 printf 'Token checkout kosong          : %s\n' "$TOKEN_NULLS"
-printf 'Target aplikasi                : MINI POS %s\n' "$(tr -d '\r\n' < "$ROOT_DIR/VERSION")"
+printf 'Target aplikasi                : MINI MART %s\n' "$(tr -d '\r\n' < "$ROOT_DIR/VERSION")"
 
 if [[ "$MODE" == '--check' ]]; then
   if [[ "$BATCH_COL$TOKEN_COL$BATCH_INDEX$TOKEN_INDEX$BATCH_NOT_NULL$TOKEN_NOT_NULL" == '111111' && "$PRODUCT_BAD$SUPPLIER_BAD$INVOICE_BAD$SNAPSHOT_BAD$BATCH_BAD$TOKEN_NULLS" == '000000' ]]; then
@@ -98,7 +98,7 @@ chmod 700 "$BACKUP_DIR"
 STAMP="$(date +%Y%m%d_%H%M%S)"
 BACKUP="$BACKUP_DIR/${DB_NAME}_before_v6_codes_${STAMP}.sql"
 echo "Membuat backup database: ${BACKUP}"
-"${SUDO[@]}" mysqldump --no-defaults --protocol=SOCKET --ssl-mode=DISABLED --single-transaction --routines --triggers --events "$DB_NAME" > "$BACKUP"
+"${SUDO[@]}" mariadb-dump --no-defaults --protocol=SOCKET --disable-ssl --single-transaction --routines --triggers --events "$DB_NAME" > "$BACKUP"
 [[ -s "$BACKUP" ]] || { echo 'ERROR: backup kosong; migrasi dibatalkan.' >&2; exit 1; }
 chmod 600 "$BACKUP"
 echo 'Backup berhasil.'

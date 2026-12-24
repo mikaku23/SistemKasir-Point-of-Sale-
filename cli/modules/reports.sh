@@ -37,7 +37,7 @@ cli_reports__detail_field() {
 cli_reports__details() {
     local report="$CLI_REPORT_JSON" supplier_display
     printf '\n============================================================\n'
-    printf '                 DETAIL LAPORAN MINI POS\n'
+    printf '                 DETAIL LAPORAN MINI MART\n'
     printf '============================================================\n'
 
     printf '\nA. RINCIAN MODAL DAN PERGERAKAN BATCH\n'
@@ -160,7 +160,7 @@ cli_reports__details() {
 cli_reports_menu() {
     local from to report result_value
     printf '\n============================================================\n'
-    printf '                 LAPORAN KEUANGAN MINI POS\n'
+    printf '                 LAPORAN KEUANGAN MINI MART\n'
     printf '============================================================\n'
     read -r -p "Tanggal awal [$(date +%Y-%m-01)]: " from; from="${from:-$(date +%Y-%m-01)}"
     read -r -p "Tanggal akhir [$(date +%F)]: " to; to="${to:-$(date +%F)}"
@@ -215,6 +215,6 @@ cli_reports_menu() {
 
     read -r -p $'\nTampilkan rincian batch, produk, promo, dan PPN? [y/N]: ' detail_choice
     case "${detail_choice,,}" in y|ya) cli_reports__details ;; esac
-    printf '\nLaporan ini adalah ringkasan manajerial dari biaya yang dicatat di MINI POS, bukan laporan audit/pajak lengkap.\n'
+    printf '\nLaporan ini adalah ringkasan manajerial dari biaya yang dicatat di MINI MART, bukan laporan audit/pajak lengkap.\n'
     unset CLI_REPORT_JSON
 }

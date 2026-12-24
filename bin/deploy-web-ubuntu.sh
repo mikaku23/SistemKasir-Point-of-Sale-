@@ -8,7 +8,7 @@ DEPLOY_USER="${SUDO_USER:-${USER:-haliq}}"
 
 usage() {
   echo "Usage: bash bin/deploy-web-ubuntu.sh [/var/www/mini-pos]"
-  echo "Run this from the source project directory after installing v6.7.0."
+  echo "Run this from the source project directory after installing v6.7.1."
 }
 
 if [[ "$WEB_ROOT_INPUT" == "-h" || "$WEB_ROOT_INPUT" == "--help" ]]; then usage; exit 0; fi
@@ -37,7 +37,7 @@ sudo chown "$DEPLOY_USER":"$DEPLOY_USER" "$BACKUP"
 chmod 600 "$BACKUP"
 [[ -s "$BACKUP" ]] || { echo 'ERROR: backup deployment kosong; dibatalkan.' >&2; exit 1; }
 
-echo "Menyalin MINI MART Web GUI v6.7.0 ke: $WEB_ROOT"
+echo "Menyalin MINI MART Web GUI v6.7.1 ke: $WEB_ROOT"
 sudo rsync -a --delete \
   --exclude='/.git/' \
   --exclude='/config/database.conf' \
@@ -65,9 +65,9 @@ sudo apachectl configtest
 sudo systemctl reload apache2
 
 echo
-echo 'DEPLOY WEB GUI MINI MART v6.7.0 BERHASIL.'
+echo 'DEPLOY WEB GUI MINI MART v6.7.1 BERHASIL.'
 echo "Document root : $WEB_ROOT"
 echo "Backup        : $BACKUP"
 echo 'Konfigurasi database dan sesi yang sudah ada dipertahankan.'
-echo 'v6.7 GUI-only tidak mengubah database maupun logika CLI. Database v6.x yang sudah digunakan tidak perlu dimigrasikan ulang.'
+echo 'v6.7.1 branding patch tidak mengubah database maupun logika CLI. Database v6.x yang sudah digunakan tidak perlu dimigrasikan ulang.'
 echo 'Buka ulang browser dengan hard refresh (Ctrl+Shift+R).'

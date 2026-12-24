@@ -3,7 +3,7 @@ cli_main_menu() {
     local choice
     while :; do
         printf '\n====================================\n'
-        printf '             MINI POS\n'
+        printf '             MINI MART\n'
         printf '====================================\n'
         printf 'Admin: %s\n' "${CLI_USERNAME:-Admin}"
         printf '[1] Manajemen Barang\n'

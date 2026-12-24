@@ -30,7 +30,7 @@ assert(inventoryModule.includes('inventory_batches(batch_code,product_id,receive
 assert(inventoryModule.includes("'supplier_name'") && inventoryModule.includes("'supplier_code'"), 'Inventory movement history exposes supplier identity');
 assert(inventoryModule.includes('GROUP_CONCAT(DISTINCT s.name') && inventoryModule.includes('GROUP_CONCAT(DISTINCT s.supplier_code'), 'Movement history aggregates all suppliers when one OUT consumes multiple batches');
 assert(migration.includes('supplier_id BIGINT UNSIGNED NULL') && migration.includes('FOREIGN KEY (supplier_id)'), 'Supplier migration adds nullable historical reference and foreign key');
-assert(helper.includes('--check') && helper.includes('--apply') && helper.includes('mysqldump'), 'Database helper checks, backs up, and applies missing schema components');
+assert(helper.includes('--check') && helper.includes('--apply') && helper.includes('mariadb-dump'), 'Database helper checks, backs up, and applies missing schema components');
 assert((helper.match(/COUNT\(DISTINCT index_name\)/g) || []).length === 2, 'Supplier index checks count distinct index names, not index-column rows');
 const cli = read('cli/modules/inventory.sh');
 assert(cli.indexOf("supplier_data=\"$(supplier_list active)\"") < cli.indexOf("read -r -p 'Masukkan ID supplier dari daftar di atas: '"), 'CLI displays the supplier list before asking for supplier ID');

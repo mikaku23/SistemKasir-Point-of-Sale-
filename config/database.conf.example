@@ -1,4 +1,4 @@
-# MINI POS local database connection.
+# MINI MART local database connection.
 # Copy this file to config/database.conf and fill in the local credentials.
 # Ubuntu MariaDB: commonly host=localhost.
 # Windows + Laragon + Git Bash: commonly host=127.0.0.1.

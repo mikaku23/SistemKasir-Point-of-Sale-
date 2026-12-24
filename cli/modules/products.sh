@@ -6,7 +6,7 @@ if ! declare -F mini_pos_format_idr >/dev/null 2>&1; then
 fi
 _MINI_POS_CLI_PRODUCTS_LOADED=1
 
-# MINI POS - Products CLI interface (owner: Bahram)
+# MINI MART - Products CLI interface (owner: Bahram)
 # This file only handles terminal interaction. Business logic remains in
 # lib/modules/products.sh and is shared by CLI and Web/API.
 

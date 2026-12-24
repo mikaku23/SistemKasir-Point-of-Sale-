@@ -28,7 +28,7 @@ grep -Fq "supplier_id IS NULL THEN '000'" "$inventory" || fail 'supplierless bat
 pass 'Batch identifiers include batch/product/supplier/date components'
 
 # Existing invoice random suffixes may vary; checker validates format, not legacy CRC value.
-grep -Fq "BINARY invoice_number NOT REGEXP BINARY CONCAT('^INV-'" "$helper" || fail 'migration checker must accept any valid three-digit invoice suffix'
+grep -Fq "invoice_number NOT REGEXP CONCAT('^INV-'" "$helper" || fail 'migration checker must accept any valid three-digit invoice suffix'
 grep -Fq "MOD(CRC32(CONCAT('MINIPOS-V6:'" "$helper" || fail 'legacy invoice backfill must be deterministic'
 pass 'Database migration backfills legacy invoices deterministically and validates new random suffixes'
 
