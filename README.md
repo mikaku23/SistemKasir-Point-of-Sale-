@@ -1,197 +1,309 @@
-# MINI MART — Point of Sale Administration System (v6.7.1)
+<div align="center">
 
-## Catatan rilis v6.4.0 — Validasi jumlah terhadap stok
+# 🛒 MINI MART
+### Point of Sale Administration System
 
-Pada checkout CLI, stok barang diperbarui saat ID dipilih. Jumlah yang melebihi stok langsung ditolak dan kasir dapat memasukkan ulang jumlah hingga tiga kali. Jika seluruh percobaan gagal, seluruh checkout dibatalkan sebelum kalkulasi keranjang dan pembayaran; tidak ada invoice atau pengurangan stok. Input Enter kosong membatalkan checkout. Validasi backend untuk batch, HPP, dan stok aktual tetap menjadi pemeriksaan akhir. Tidak ada perubahan database. Lihat `CHANGELOG_V6.4.0.md` dan `docs/CLI_CHECKOUT_QUANTITY_STOCK_V6_4.md`.
+![Version](https://img.shields.io/badge/version-6.7.1-2563EB?style=for-the-badge)
+![Backend](https://img.shields.io/badge/backend-Bash-4EAA25?style=for-the-badge&logo=gnubash&logoColor=white)
+![Database](https://img.shields.io/badge/database-MySQL%20%7C%20MariaDB-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
+![Web](https://img.shields.io/badge/web-Apache%20CGI-D22128?style=for-the-badge&logo=apache&logoColor=white)
 
-## Catatan rilis v6.3.0 — Prompt pembayaran CLI yang ringkas
+**Satu sistem kasir, dua antarmuka, satu sumber business logic.**
 
-Setelah total transaksi ditampilkan, CLI langsung meminta uang diterima tanpa heading atau pengulangan total. Peringatan percobaan baru muncul ketika nominal tidak valid atau pembayaran kurang. Perilaku tiga percobaan dan pembatalan aman tetap dipertahankan. Lihat `CHANGELOG_V6.3.0.md`.
+Aplikasi administrasi penjualan dan persediaan untuk minimarket atau toko kecil.
+Dapat digunakan melalui terminal (**CLI**) maupun browser (**Web GUI**) dengan backend Bash dan database MySQL/MariaDB yang sama.
 
-## Catatan rilis v6.2.0 — Checkout CLI dengan tiga percobaan pembayaran
+</div>
 
-Pada transaksi CLI, nominal pembayaran yang kurang tidak langsung menggagalkan checkout. Kasir dapat memasukkan ulang nominal sampai tiga kali; setiap kekurangan menampilkan selisih dalam format Rupiah. Nominal valid yang mencukupi akan dikirim ke backend satu kali. Jika tiga percobaan tetap kurang, transaksi dibatalkan tanpa membuat invoice atau mengurangi stok. Menekan Enter kosong membatalkan pembayaran. Jika total berubah karena harga, promo, atau PPN diperbarui saat checkout, CLI meminta ulang nominal berdasarkan total terbaru dari server. Daftar barang pada checkout juga hanya menampilkan produk aktif dengan stok tersedia; produk stok 0 tidak memenuhi daftar kasir. Tidak ada perubahan database. Lihat `CHANGELOG_V6.2.0.md`.
+---
 
-## Catatan rilis v6.1.0 — Konvensi Kode Kosong
-Nilai kode/ID yang tidak tersedia kini ditampilkan sebagai `0`, bukan tanda pisah; label gabungan tidak lagi menghasilkan nama kosong. Pusat Petunjuk menjelaskan seluruh format BRG, SUP, INV, dan BATCH beserta makna segmen angkanya. Tidak ada perubahan database. Lihat `CHANGELOG_V6.1.0.md`.
+## 🧭 Navigasi
 
-## Catatan rilis v6.0.0 — Kode Otomatis Entitas
+<details open>
+<summary><strong>Lihat daftar isi</strong></summary>
 
-Kode Barang (`BRG`), Supplier (`SUP`), Invoice (`INV`), dan Batch (`BATCH`) kini dibuat otomatis oleh backend Bash dari ID/tanggal setelah baris tersimpan. Kode tidak lagi dimasukkan manual melalui CLI atau Web GUI. CLI riwayat pergerakan stok menampilkan modal per unit dan total modal sebagai Rupiah. Detail lengkap format ada di `docs/CODE_FORMATS_V6.md`.
+- [Gambaran umum](#-gambaran-umum)
+- [Fitur utama](#-fitur-utama)
+- [Arsitektur aplikasi](#-arsitektur-aplikasi)
+- [Teknologi dan persyaratan](#-teknologi-dan-persyaratan)
+- [Struktur proyek](#-struktur-proyek)
+- [Menjalankan CLI](#-menjalankan-cli)
+- [Menjalankan Web GUI dengan Apache](#-menjalankan-web-gui-dengan-apache)
+- [Konfigurasi database](#-konfigurasi-database)
+- [Konsep dan aturan bisnis](#-konsep-dan-aturan-bisnis)
+- [Pengujian](#-pengujian)
+- [Pemecahan masalah](#-pemecahan-masalah)
+- [Dokumentasi tambahan](#-dokumentasi-tambahan)
 
-Upgrade database yang sudah berisi data dilakukan dengan `bash bin/upgrade-db-v6.sh --check`, lalu `--apply` hanya jika diperlukan. Helper membuat backup dan menormalkan kode tanpa menghapus transaksi, produk, supplier, atau batch. Panduan: `docs/UBUNTU_UPGRADE_V6.md`.
+</details>
 
-## Catatan rilis v5.3.2 — Perapian detail Supplier pada CLI
+## 🧩 Gambaran umum
 
-Bagian penerimaan supplier dan asal supplier per invoice kini ditampilkan sebagai blok berlabel, bukan satu baris panjang. Nilai tanggal, barang, jumlah, harga, pembelian, HPP, dan laba dibaca dalam kolom yang rapi. Format ini membungkus teks panjang untuk terminal sekitar 80 kolom. Tidak ada perubahan database atau business logic. Lihat `CHANGELOG_V5.3.2.md`.
+MINI MART dirancang dengan prinsip **shared backend**. CLI dan Web GUI tidak memiliki dua implementasi aturan bisnis yang terpisah. Keduanya menggunakan fungsi Bash dan database yang sama.
 
-## Catatan rilis v5.3.1 — Perbaikan tampilan CLI dan parsing laporan
+| Bagian | Teknologi | Tanggung jawab |
+|---|---|---|
+| CLI | Bash | Menu, input, dan output terminal |
+| Web GUI | HTML, CSS, JavaScript | Tampilan dan interaksi browser |
+| API Web | Bash CGI | Menerima request dari browser dan memanggil backend |
+| Business logic | Bash | Validasi, transaksi, stok, promo, HPP, dan laporan |
+| Database | MySQL/MariaDB | Menyimpan data aplikasi secara permanen |
+| Web server | Apache 2.4 | Menyajikan halaman Web dan menjalankan CGI |
 
-Perbaikan CLI detail Supplier menjadi ringkasan terstruktur: profil, ringkasan penerimaan, dan riwayat batch dengan format Rupiah. Perbaikan penting pada parser detail laporan: kode supplier kosong pada batch historis kini diberi placeholder agar pembacaan TSV Bash tidak menggeser kolom tanggal, jumlah, modal/unit, HPP, dan laba. Tidak ada perubahan database atau migrasi.
+> **Catatan nama database:** nama database internal tetap `mini_pos` untuk menjaga kompatibilitas. Nama aplikasi yang ditampilkan kepada pengguna adalah **MINI MART**.
 
-## 0. Catatan rilis v5.3.0 — Supplier dan Rincian Keuangan
+## ✨ Fitur utama
 
-Rilis ini menambahkan jejak supplier ke rincian laporan tanpa mencampur pembelian stok dengan transaksi penjualan atau menghitung modal pembelian dua kali. Pada detail laporan, sistem menampilkan daftar penerimaan batch dari supplier (tanggal, supplier, barang, jumlah, modal/unit, nilai perolehan, expired, petugas) serta menelusuri supplier asal yang batch-nya benar-benar digunakan oleh setiap invoice berdasarkan alokasi FEFO. Jika satu transaksi mengambil stok dari beberapa batch/supplier, semua asal batch ditampilkan terpisah. Batch historis tanpa supplier diberi label tidak tercatat; sistem tidak menebak asalnya.
+- **Manajemen barang:** data barang, harga, status aktif, pencarian, dan pemulihan barang nonaktif.
+- **Pengelolaan persediaan:** stok masuk (IN), stok keluar (OUT), penyesuaian stok, batch, dan riwayat pergerakan.
+- **Supplier:** data pemasok, penerimaan barang, dan penelusuran asal batch.
+- **Transaksi penjualan:** keranjang, promo, PPN, pembayaran, kembalian, dan struk.
+- **Riwayat transaksi:** invoice dan detail barang yang tersimpan pada saat transaksi.
+- **Laporan keuangan:** penjualan bersih, HPP, laba kotor, beban operasional, serta beban stok non-penjualan.
+- **CLI dan Web GUI:** data dan aturan bisnis yang sama dapat digunakan dari dua antarmuka.
+- **Tema Web:** Light/Dark dan layout responsif.
 
-Nilai penerimaan supplier = jumlah diterima × biaya perolehan per unit. Nilai tersebut menambah aset persediaan dan tidak langsung mengurangi laba saat stok masuk. HPP baru diakui saat unit dari batch terjual; pengurangan stok non-penjualan tetap mengikuti perhitungan rugi stok yang sudah ada. Modul ini mencatat nilai perolehan, bukan status pelunasan atau utang supplier. Tidak ada perubahan skema database atau migrasi baru pada v5.3.
+## 🏗️ Arsitektur aplikasi
 
-CLI dan Web GUI sama-sama menampilkan rincian pembelian supplier dan asal supplier pada alokasi transaksi ketika pengguna membuka detail laporan. Jarak antara kartu ringkasan supplier dan tabel direktori juga diperlebar. Lihat `CHANGELOG_V5.3.0.md`.
+```mermaid
+flowchart TB
+    CLI[Terminal / CLI<br/>Bash] --> CORE[Shared Bash Backend]
+    BROWSER[Browser] --> APACHE[Apache HTTP Server]
+    APACHE --> STATIC[HTML · CSS · JavaScript]
+    STATIC --> CGI[Bash CGI API<br/>cgi-bin/api.cgi]
+    CGI --> CORE
+    CORE --> MODULES[lib/modules/*.sh]
+    MODULES --> DBADAPTER[lib/core/db.sh]
+    DBADAPTER --> DB[(MySQL / MariaDB<br/>database mini_pos)]
+```
 
-## 0. Catatan rilis v4.6
+**Alur Web:** browser meminta halaman ke Apache, JavaScript mengirim request ke endpoint CGI, kemudian CGI menjalankan fungsi backend Bash. Hasilnya dikirim kembali ke browser dalam format respons API.
 
-Rilis v4.6 merapikan jarak vertikal antara panel Daftar Persediaan dan Riwayat Pergerakan Stok. Jarak panel dibuat 24px pada desktop dan 18px pada layar kecil agar tidak terlihat bertabrakan. Tidak ada perubahan backend, API, atau database. Cache-buster diperbarui ke 4.6.0.
+**Alur CLI:** program CLI memanggil fungsi backend Bash secara langsung. Kedua jalur menggunakan aturan bisnis dan database yang sama.
 
-Lihat `CHANGELOG_V4.6.0.md` dan `docs/UBUNTU_INSTALL_V4.6.md`.
+## ⚙️ Teknologi dan persyaratan
 
-## Catatan rilis v4.5
+| Komponen | Persyaratan |
+|---|---|
+| Sistem operasi | Ubuntu Linux untuk Web GUI; Windows dapat menjalankan CLI melalui Git Bash |
+| Shell | Bash 4+ (disarankan Bash 5) |
+| Database | MySQL 8.0.16+ atau MariaDB 10.5+ dengan InnoDB |
+| Database client | `mysql` atau `mariadb` tersedia di `PATH` |
+| JSON | `jq` |
+| Password hashing | `openssl` |
+| Web server | Apache 2.4 dengan modul CGI (`mod_cgid`) |
+| Pemeriksaan JavaScript | Node.js (opsional, untuk pengujian) |
 
-Rilis v4.5 memperbaiki secara khusus kartu ringkasan Pengelolaan Stok yang masih putih pada tema gelap. Warna tidak lagi didefinisikan berulang pada CSS inline halaman; stylesheet utama mengatur latar, border, label, dan nilai dengan selector prioritas tinggi. Cache-buster diperbarui ke 4.5.0 untuk memaksa browser mengambil aset terbaru. Tidak ada perubahan database.
+<details>
+<summary><strong>Catatan untuk pengguna Windows</strong></summary>
 
-Lihat `CHANGELOG_V4.5.0.md` dan `docs/UBUNTU_INSTALL_V4.5.md`.
+- Gunakan **Git Bash** melalui terminal VS Code untuk menjalankan CLI.
+- Pastikan layanan MySQL dari Laragon/XAMPP sedang berjalan.
+- PowerShell bukan Bash; perintah `bash` dan script aplikasi dijalankan melalui Git Bash.
+- Web GUI berbasis Bash CGI sebaiknya dijalankan di Ubuntu atau WSL2 yang memiliki Apache. VS Code Live Server dan `python -m http.server` hanya menyajikan file statis dan tidak menjalankan Bash CGI.
 
-Aplikasi administrasi kasir untuk minimarket/toko kecil. MINI MART mempertahankan satu backend business logic Bash, satu database MySQL/MariaDB, dan dua antarmuka: CLI dan Web GUI.
+</details>
 
-- **Backend:** Bash (`#!/bin/bash`) dan MySQL/MariaDB.
-- **CLI:** `bash bin/pos.sh`.
-- **Web:** HTML, CSS, JavaScript, Apache CGI (`cgi-bin/api.cgi`).
-- **UI:** Aura Cloud Inspired Clear Liquid Glass, Light/Dark, desktop-first dan responsif.
-
-## Format Kode Otomatis v6.0
-
-Barang `BRG-YY-NNN`, Supplier `SUP-YY-NNN`, Invoice `INV-YYMMDD-NNNN-RRR`, dan Batch `BATCH-NNNN-PPP-SSS-YYMMDD` dibuat otomatis oleh Bash berdasarkan ID serta tanggal. CLI/Web tidak meminta kode manual. Untuk database yang sudah berisi data, jalankan `bin/upgrade-db-v6.sh --check` dan `--apply` hanya bila pemeriksaan menyatakan perlu. Lihat `docs/CODE_FORMATS_V6.md` dan `docs/UBUNTU_UPGRADE_V6.md`.
-
-## 1. Catatan rilis v4.3 — Penyempurnaan Web GUI
-
-Rilis v4.3 dibangun dari paket Ubuntu v3.0 yang telah menjadi basis lokal. Perubahan berfokus pada konsistensi identitas Admin, pusat petunjuk di samping tombol tema, status koneksi backend Bash/CGI dan MariaDB di sidebar, perbaikan kontras Light/Dark untuk kartu stok serta pengaturan PPN/promo, dan struk pembayaran dengan unduhan PDF langsung. Rumus inti laba berbasis batch FEFO dipindahkan dari halaman laporan ke pusat petunjuk agar halaman laporan tetap ringkas. API, business logic Bash, CLI, dan skema database v3.0 tetap dipertahankan; tidak ada migrasi database baru pada v4.3.
-
-Lihat `docs/RELEASE_V4.3.md` dan `docs/UBUNTU_INSTALL_V4.3.md` untuk instalasi source serta deployment Web GUI Apache.
-
-## 2. Catatan rilis v3.0 — Kesimpulan Keuangan
-
-Rilis v3.0 memfokuskan halaman Laporan Keuangan pada kesimpulan periode terlebih dahulu. Web menampilkan penjualan bersih, HPP batch terjual, laba kotor, laba bersih operasional tercatat, modal seluruh batch, modal batch periode, stok terjual/tersisa, hasil penjualan dari alokasi batch, serta nilai persediaan saat ini. Rincian batch, FEFO, pajak, promo, produk, dan grafik baru terbuka melalui tombol **Lihat Detail Laporan**. CLI juga menampilkan kesimpulan terlebih dahulu dan menyediakan pilihan untuk melihat rincian.
-
-Rumus dibuat eksplisit: laba kotor = penjualan bersih setelah promo − HPP batch yang benar-benar terjual. Laba bersih operasional tercatat = laba kotor − beban stok non-penjualan − beban operasional. Modal awal seluruh batch ditampilkan untuk transparansi, tetapi modal unit yang belum terjual tetap menjadi persediaan/aset dan tidak dibebankan sekaligus. PPN dipisahkan dari omzet/laba karena dibayar pembeli.
-
-Tidak ada perubahan struktur database atau migration. Lihat `docs/FINANCIAL_REPORT_V3_0.md` dan `PATCH_INSTRUCTIONS.md`.
-
-## 3. Catatan rilis v2.2.3
-
-Rilis v2.2.3 memperbaiki validasi payload pada endpoint `transactions.calculate` agar kompatibel dengan jq.exe yang digunakan Git Bash/MSYS. Validasi item dilakukan satu per satu dan output jq ditangkap sebelum diproses Bash. Hak akses session, CSRF, validasi tipe data, batas angka, dan perhitungan server tetap dipertahankan.
-
-## 4. Catatan rilis v2.2
-
-Rilis v2.2 memperjelas laporan laba per batch, rekonsiliasi omzet/HPP batch, status produk campuran pada tampilan semua barang, format Rupiah Indonesia, serta metrik uang diterima/kembalian dan saldo persediaan. **Tidak ada migration database baru** dibanding v2.1; pertahankan database yang sudah digunakan dan jangan import ulang schema atau migration.
-
-Lihat `docs/FINANCIAL_REPORT_V3_0.md` untuk rumus laporan v3.0 dan `docs/FINANCIAL_REPORT_AND_BATCH_PROFIT_V2_2.md` untuk aturan dasar batch dan `PATCH_INSTRUCTIONS.md` untuk memperbarui source dari v2.1 tanpa mengubah database.
-
-## 5. Arsitektur
+## 📁 Struktur proyek
 
 ```text
-Terminal CLI (Bash) -------------------------------+
-                                                   |
-Browser -> Apache -> HTML/CSS/JS -> Bash CGI API ---+
-                                                   |
-                                                   v
-                                      lib/modules/*.sh
-                                                   |
-                                                   v
-                                            lib/core/db.sh
-                                                   |
-                                                   v
-                                         MySQL: mini_pos
+MINI MART/
+├── bin/                         # Program utama dan utilitas operasional
+│   ├── pos.sh                   # Entry point CLI
+│   ├── setup.sh                 # Membuat Admin pertama
+│   ├── install-ubuntu-source.sh # Memasang source ke folder proyek
+│   ├── deploy-web-ubuntu.sh     # Deploy Web GUI ke Apache
+│   └── expire-stock.sh          # Pemeriksaan/pembersihan stok expired
+│
+├── cli/                         # Antarmuka terminal
+│   ├── login.sh                 # Alur login CLI
+│   ├── menu.sh                  # Menu utama CLI
+│   └── modules/                 # Prompt, tabel, dan tampilan tiap menu
+│
+├── lib/                         # Backend bersama CLI dan Web
+│   ├── bootstrap.sh             # Memuat core dan business modules
+│   ├── core/                    # Database, konfigurasi, validasi, auth, session
+│   │   └── db.sh                # Adapter query MySQL/MariaDB
+│   ├── modules/                 # Business logic barang, stok, transaksi, dll.
+│   └── api/                     # Router dan handler API
+│       ├── router.sh
+│       └── routes/              # Endpoint API per fitur
+│
+├── cgi-bin/
+│   └── api.cgi                  # Entry point Bash CGI untuk Apache
+│
+├── web/                         # Web GUI
+│   ├── login.html               # Halaman login
+│   ├── dashboard.html           # Shell/dashboard utama
+│   ├── pages/                   # Halaman barang, stok, supplier, transaksi, laporan
+│   └── assets/
+│       ├── css/style.css        # Gaya visual dan responsivitas
+│       └── js/                  # API client, app shell, formatter, dan modul UI
+│
+├── database/                    # Schema, seed, dan migration SQL
+├── config/                      # Template konfigurasi aplikasi/database
+├── storage/sessions/            # Sesi login Web (data runtime)
+├── deploy/apache/               # Contoh konfigurasi VirtualHost Apache
+├── docs/                        # Panduan teknis dan dokumentasi fitur
+├── tests/                       # Unit test, mock test, dan smoke test
+├── VERSION                      # Versi source aplikasi
+└── README.md                    # Dokumentasi utama proyek
 ```
 
-CLI dan Web menggunakan fungsi bisnis yang sama. JavaScript hanya mengelola tampilan dan request; harga, promo, PPN, HPP, stok, FEFO, validasi, transaksi atomik, riwayat, dan laporan diproses oleh Bash/MySQL.
+### File yang sering diedit
 
-## 6. Fitur dan aturan bisnis utama
-
-### Manajemen barang
-- Barang baru selalu dibuat dengan `is_active=1` dan stok awal 0.
-- Daftar aktif hanya memuat barang yang tidak di-soft-delete.
-- Soft delete mengubah `is_active=0`; data tidak dihapus permanen.
-- Barang hanya boleh di-soft-delete ketika stoknya 0 agar stok tidak tertinggal pada produk tersembunyi.
-- Menu Pulihkan menampilkan daftar soft-delete dan mengembalikan barang terpilih menjadi aktif.
-- Tabel menampilkan harga asli, harga akhir, status promo, stok dan minimum stok.
-
-### Persediaan per batch, HPP dan expired
-- Setiap Stok Masuk (IN) membuat batch baru: jumlah, modal per unit, total modal, waktu masuk, tanggal kedaluwarsa dan catatan.
-- **Nilai batch saat diterima** = jumlah diterima × modal per unit.
-- **Nilai stok berjalan** = jumlah seluruh (sisa unit batch × modal per unit batch).
-- **HPP rata-rata tertimbang yang tampil** = nilai stok berjalan ÷ total sisa unit, dibulatkan enam desimal.
-- Stok keluar manual, penurunan adjustment, dan penjualan memakai FEFO: batch dengan tanggal kedaluwarsa paling dekat dipakai lebih dahulu; batch tanpa tanggal kedaluwarsa dipakai setelah batch yang memiliki tanggal.
-- Penjualan menyimpan snapshot biaya batch/HPP. Perubahan modal pembelian berikutnya tidak mengubah transaksi lampau.
-- Stok dianggap kedaluwarsa pada hari setelah `expires_on` (selama tanggal `expires_on`, barang masih dianggap berlaku). Unit sisa dikeluarkan otomatis dari stok dan dicatat sebagai movement `EXPIRED` beserta detail batch.
-- Pembersihan expired berjalan saat CLI dimulai, pada request API yang sudah terautentikasi, sebelum operasi stok/checkout, dan dapat dijadwalkan melalui `bin/expire-stock.sh`.
-- Untuk stok lama yang sudah ada sebelum batch tracking, gunakan menu **Valuasi saldo stok lama** satu kali. Fitur ini membuat batch pembuka tanpa menambah jumlah stok. Modal dan tanggal expired harus berasal dari data yang bisa dipertanggungjawabkan; jangan menebak HPP.
-- Jika saldo `products.stock` berbeda dari jumlah sisa batch, sistem menolak operasi agar ketidaksesuaian tidak bertambah.
-
-### PPN dan promo
-- PPN merupakan pengaturan berversi. Pengubahan/nonaktif PPN hanya berlaku untuk transaksi baru; transaksi lama menyimpan persentase dan nominal PPN saat checkout.
-- Satu produk memiliki maksimal satu promo aktif yang berlaku pada suatu waktu. Membuat promo baru menghentikan promo aktif sebelumnya untuk produk itu.
-- Promo menyimpan persentase dan periode mulai/berakhir. Harga asli (`products.price`) tidak pernah ditimpa oleh promo.
-- **Harga akhir** = harga asli − diskon promo per unit (pembulatan ke Rupiah penuh).
-- Setelah `ends_at`, promo otomatis berstatus **Tidak berlaku lagi** dan harga akhir kembali sama dengan harga asli tanpa job yang harus mengubah master product.
-- **Subtotal** = harga akhir × jumlah. **PPN** dihitung dari subtotal setelah promo. **Total bayar** = subtotal + PPN.
-- Uang PPN yang dipungut dipisahkan dari omzet/laba toko pada laporan.
-
-### Riwayat dan laporan
-- Riwayat menyajikan invoice, subtotal, diskon, tarif/nominal PPN, total, pembayaran, kembalian, serta detail snapshot barang.
-- Laporan periode memisahkan omzet bersih setelah promo (sebelum PPN), diskon, PPN per tarif, total pembayaran, HPP, laba kotor, beban operasional, dan nilai barang keluar non-penjualan termasuk expired.
-- Jika ada HPP atau nilai pengurangan stok historis yang belum diketahui, laporan menandai perhitungan biaya belum lengkap dan tidak menganggap nilai kosong sebagai nol.
-- Hasil operasional adalah hasil berdasarkan biaya yang tercatat, bukan laporan akuntansi/audit lengkap.
-
-## 7. Persyaratan
-
-| Komponen | Ketentuan |
+| Kebutuhan | Lokasi |
 |---|---|
-| Bash | Bash 4+ (disarankan Bash 5) |
-| Database | MySQL 8.0.16+ atau MariaDB 10.5+ dengan InnoDB |
-| CLI database | `mysql` atau `mariadb` tersedia di PATH |
-| JSON | `jq` |
-| Password hash | `openssl` |
-| Web | Apache 2.4 + CGI (`mod_cgid`) |
-| Pemeriksaan JS | Node.js (opsional) |
+| Mengubah menu, prompt, tabel, atau tata letak teks CLI | `cli/modules/` |
+| Mengubah aturan transaksi, stok, supplier, atau laporan | `lib/modules/` |
+| Mengubah koneksi dan helper query SQL | `lib/core/db.sh` |
+| Mengubah endpoint atau alur API Web | `lib/api/router.sh` dan `lib/api/routes/` |
+| Mengubah struktur halaman Web | `web/pages/` |
+| Mengubah desain, warna, jarak, dan responsivitas Web | `web/assets/css/style.css` |
+| Mengubah interaksi dan pemanggilan API Web | `web/assets/js/` dan `web/assets/js/modules/` |
+| Mengubah konfigurasi server Apache | `deploy/apache/` atau `/etc/apache2/sites-available/` |
+| Mengubah koneksi database lokal | `config/database.conf` |
 
-Windows: gunakan Git Bash pada terminal VS Code untuk CLI. PowerShell bukan Bash. Untuk Web CGI gunakan Ubuntu atau WSL2 dengan Apache; Live Server dan `python -m http.server` tidak menjalankan Bash CGI.
+> **Penting:** `cli/` mengatur antarmuka terminal, sedangkan `lib/modules/` mengatur business logic. Hindari menyalin aturan bisnis ke JavaScript atau membuat query database terpisah di frontend.
 
-## 8. Instalasi database
+## 💻 Menjalankan CLI
 
-Pilih **satu** skenario berikut. Jangan menjalankan `schema.sql` dan migration pada database yang sama.
-
-**Upgrade Ubuntu dari source/database awal ke kebutuhan v3.0:** setelah source final dipasang dan `config/database.conf` dipertahankan, gunakan `bash bin/upgrade-db-v3.sh --check`, lalu `bash bin/upgrade-db-v3.sh --apply`. Helper membackup database, memeriksa komponen v1/v2, dan hanya menerapkan migrasi yang belum ada. Panduan lengkap: `docs/UBUNTU_UPGRADE_FROM_BASE_TO_V3.md`. v3.0 sendiri tidak menambah skema; database v2 dibutuhkan karena fitur batch, FEFO, PPN, dan promo berasal dari rilis sebelumnya.
-
-### A. Database baru / fresh install
-
-Dari Git Bash di root folder proyek:
+Jalankan dari direktori utama proyek:
 
 ```bash
-mysql -u root -p < database/schema.sql
-mysql -u root -p mini_pos < database/seed.sql  # opsional: lima barang contoh
+bash bin/pos.sh
 ```
 
-`schema.sql` adalah schema lengkap v2 dan membuat database `mini_pos`. Jangan jalankan migration v2 setelahnya.
-
-### B. Database lama versi v1 yang sudah memiliki tabel costing dan operating_expenses
-
-1. Ekspor backup database `mini_pos` dari phpMyAdmin.
-2. Pastikan database lama sudah memiliki migration awal `20261202_add_costing_and_operating_expenses.sql` (kolom `products.average_cost`, `transaction_details.unit_cost_snapshot`, `transaction_details.cost_subtotal`, `stock_movements.unit_cost_snapshot`, `stock_movements.cost_total`, dan tabel `operating_expenses`).
-3. Jalankan migration v2 **satu kali saja**:
+Jika ingin menjalankan tanpa menulis `bash`:
 
 ```bash
-mysql -u root -p mini_pos < database/migrations/20261217_add_batches_tax_promotions.sql
+chmod +x bin/pos.sh
+./bin/pos.sh
 ```
 
-Jangan jalankan `schema.sql` atau `seed.sql` pada database lama yang berisi data. Migration menambahkan tabel batch/promo/PPN dan snapshot transaksi; migration menampilkan produk yang masih punya stok untuk direkonsiliasi.
+Menu utama menyediakan akses ke manajemen barang, pengelolaan stok, transaksi penjualan, riwayat transaksi, laporan keuangan, dan logout.
 
-Jika database lama belum memiliki costing/operating_expenses, migrasikan dulu dengan `database/migrations/20261202_add_costing_and_operating_expenses.sql` hanya bila kolom/tabel tersebut memang belum ada, lalu jalankan migration v2. Jangan menjalankan migration ALTER yang sama dua kali.
+<details>
+<summary><strong>Membuat Admin pertama</strong></summary>
 
-## 9. Konfigurasi koneksi
+Jalankan hanya jika database belum memiliki Admin aktif:
+
+```bash
+bash bin/setup.sh
+```
+
+Jangan membuat Admin baru setiap kali aplikasi dijalankan.
+
+</details>
+
+## 🌐 Menjalankan Web GUI dengan Apache
+
+### Apache itu apa?
+
+**Apache HTTP Server** adalah perangkat lunak web server. Apache menerima permintaan dari browser melalui HTTP, lalu mengirimkan file halaman seperti HTML, CSS, dan JavaScript. Pada MINI MART, Apache juga menjalankan program Bash CGI untuk menangani request API.
+
+### 1. Instal dan aktifkan layanan
+
+Di Ubuntu:
+
+```bash
+sudo apt update
+sudo apt install -y apache2 mariadb-server mariadb-client jq openssl rsync
+sudo a2enmod cgid
+sudo systemctl enable --now apache2 mariadb
+```
+
+`enable --now` membuat layanan aktif saat ini dan otomatis aktif saat Ubuntu dinyalakan berikutnya.
+
+### 2. Deploy source Web
+
+Dari direktori utama proyek:
+
+```bash
+bash bin/deploy-web-ubuntu.sh /var/www/mini-pos
+```
+
+Script deployment menyalin source Web dan menyiapkan direktori deployment. Pertahankan konfigurasi database dan direktori sesi yang sudah ada ketika melakukan update.
+
+### 3. Aktifkan VirtualHost Apache
+
+Untuk konfigurasi awal (cukup satu kali), jalankan:
+
+```bash
+sudo a2enmod cgid
+sudo cp /var/www/mini-pos/deploy/apache/mini-pos.conf.example \
+  /etc/apache2/sites-available/mini-pos.conf
+sudo a2ensite mini-pos.conf
+```
+
+Pastikan konfigurasi VirtualHost menggunakan `DocumentRoot` ke `/var/www/mini-pos/web` dan mengarahkan `/cgi-bin/` ke direktori CGI proyek sesuai isi file contoh. Tambahkan host lokal:
+
+```bash
+grep -qF 'mini-pos.local' /etc/hosts || \
+  echo '127.0.0.1 mini-pos.local' | sudo tee -a /etc/hosts
+```
+
+Periksa konfigurasi dan reload Apache:
+
+```bash
+sudo apachectl configtest
+sudo systemctl reload apache2
+```
+
+Jika hasil pemeriksaan `Syntax OK`, buka:
+
+**http://mini-pos.local/login.html**
+
+### 4. Setelah Ubuntu dimatikan dan dinyalakan kembali
+
+Jika layanan sudah diaktifkan menggunakan `systemctl enable`, biasanya kamu cukup membuka browser. Periksa status bila GUI tidak dapat diakses:
+
+```bash
+sudo systemctl status apache2
+sudo systemctl status mariadb
+```
+
+Jalankan `sudo systemctl start apache2 mariadb` hanya jika layanan belum aktif.
+
+### 5. Memperbarui Web GUI setelah source berubah
+
+Setelah source baru terpasang di direktori proyek:
+
+```bash
+cd ~/SistemKasir-Point-of-Sale
+bash bin/deploy-web-ubuntu.sh /var/www/mini-pos
+sudo systemctl restart apache2
+```
+
+Lalu lakukan hard refresh browser dengan `Ctrl + Shift + R`. Deployment diperlukan karena Apache membaca salinan aplikasi dari `/var/www/mini-pos`, bukan otomatis dari folder source di home.
+
+<details>
+<summary><strong>File konfigurasi Apache yang penting</strong></summary>
+
+| Lokasi | Fungsi |
+|---|---|
+| `deploy/apache/mini-pos.conf.example` | Template VirtualHost dari proyek |
+| `/etc/apache2/sites-available/mini-pos.conf` | Konfigurasi VirtualHost yang dipasang |
+| `/etc/apache2/sites-enabled/` | Daftar situs Apache yang diaktifkan |
+| `/var/www/mini-pos/` | Direktori deployment MINI MART |
+| `/var/log/apache2/` | Log Apache untuk diagnosis |
+
+</details>
+
+## 🗄️ Konfigurasi database
+
+MINI MART memakai MySQL/MariaDB. Nama database internal yang digunakan adalah `mini_pos`.
+
+### File koneksi
+
+Buat file konfigurasi lokal dari template:
 
 ```bash
 cp config/database.conf.example config/database.conf
+nano config/database.conf
 ```
 
-Isi `config/database.conf` sesuai akun database lokal:
+Contoh format:
 
 ```ini
 [client]
@@ -203,174 +315,178 @@ database=mini_pos
 default-character-set=utf8mb4
 ```
 
-Gunakan akun aplikasi dengan hak minimum `SELECT, INSERT, UPDATE, CREATE TEMPORARY TABLES` pada database `mini_pos`. Hak harus diberikan ke host akun yang sama dengan hasil `CURRENT_USER()`: akun `mini_pos_app`@`localhost` berbeda dari `mini_pos_app`@`127.0.0.1`.
+Sesuaikan host, port, user, dan password dengan instalasi database lokal. Jangan menyalin contoh password ke lingkungan produksi.
 
-Untuk log `ERROR 1044` ketika fitur OUT/checkout membuat temporary table, jalankan sebagai administrator/root di phpMyAdmin (tab SQL pada level server):
-
-```sql
-GRANT SELECT, INSERT, UPDATE, CREATE TEMPORARY TABLES
-ON mini_pos.* TO 'mini_pos_app'@'localhost';
-FLUSH PRIVILEGES;
-```
-
-Jika `config/database.conf` memakai `host=127.0.0.1`, berikan GRANT yang sama untuk akun `mini_pos_app`@`127.0.0.1`. Panduan dan pemeriksaan lengkap ada di `docs/DATABASE_PRIVILEGES_FIX.md`. Jangan memakai `root` untuk operasi aplikasi sehari-hari. Lindungi file konfigurasi dan jangan unggah ke GitHub.
-
-Tes koneksi dan identitas akun:
+Tes koneksi:
 
 ```bash
-mysql --defaults-extra-file="$PWD/config/database.conf" -e "SELECT DATABASE(), CURRENT_USER(); SHOW GRANTS;"
+mysql --defaults-extra-file="$PWD/config/database.conf" \
+  -e "SELECT DATABASE(), CURRENT_USER();"
 ```
 
-Saat CLI mulai, aplikasi juga menguji hak `CREATE TEMPORARY TABLES` dan memberi pesan bantuan jika belum tersedia.
+### Instalasi database baru
 
-## 10. Windows — jalankan CLI di Git Bash
-
-1. Jalankan MySQL Laragon/XAMPP.
-2. Ekstrak ZIP, lalu buka folder proyek di VS Code.
-3. Pilih **Terminal → New Terminal → Git Bash**.
-4. Periksa tools:
+> Jalankan bagian ini hanya untuk database baru yang belum berisi data aplikasi.
 
 ```bash
-bash --version
-mysql --version
-jq --version
-openssl version
+mysql -u root -p < database/schema.sql
 ```
 
-5. Buat `config/database.conf` seperti bagian 5.
-6. Buat akun Admin pertama hanya jika tabel `users` belum memiliki Admin aktif:
+Data contoh bersifat opsional:
 
 ```bash
-bash bin/setup.sh
+mysql -u root -p mini_pos < database/seed.sql
 ```
 
-7. Jalankan CLI:
+**Untuk database yang sudah digunakan, jangan import ulang `schema.sql` atau `seed.sql`.** Gunakan helper upgrade yang sesuai dengan versi database dan baca panduannya di `docs/`. Sebelum perubahan database, buat backup terlebih dahulu.
 
-```bash
-bash bin/pos.sh
-```
+### Hak akses database
 
-Menu utama: Manajemen Barang, Pengelolaan Stok, Transaksi Penjualan (PPN/Promo/Checkout), Riwayat Transaksi, Laporan Keuangan, Logout.
+Akun aplikasi sebaiknya menggunakan hak minimum yang diperlukan, bukan akun `root`. Operasi tertentu memerlukan izin `CREATE TEMPORARY TABLES` selain hak baca/tulis. Detail pemeriksaan dan pemberian izin tersedia di `docs/DATABASE_PRIVILEGES_FIX.md`.
 
-## 11. Ubuntu — CLI dan Web GUI
+> `config/database.conf` berisi kredensial. File ini tidak boleh diunggah ke GitHub atau dibagikan ke orang lain. Simpan file tersebut di komputer lokal dan pastikan masuk daftar file yang diabaikan Git.
 
-Instal dependensi:
+## 📦 Konsep dan aturan bisnis
 
-```bash
-sudo apt update
-sudo apt install bash mariadb-server mariadb-client jq openssl apache2 rsync
-sudo systemctl enable --now mariadb apache2
-```
+<details>
+<summary><strong>Batch, stok, dan FEFO</strong></summary>
 
-Untuk fresh database gunakan `database/schema.sql`; untuk database lama gunakan langkah migrasi bagian 4. Setelah koneksi diatur dan Admin tersedia, CLI dijalankan dengan:
+- Setiap penerimaan stok (IN) membentuk batch baru.
+- Batch menyimpan jumlah diterima, sisa unit, modal per unit, tanggal penerimaan, kedaluwarsa, dan supplier jika tersedia.
+- Penjualan dan pengeluaran stok menggunakan metode **FEFO (First Expired, First Out)**: batch dengan tanggal kedaluwarsa terdekat digunakan lebih dahulu.
+- Batch tanpa tanggal kedaluwarsa digunakan setelah batch yang memiliki tanggal kedaluwarsa.
+- Stok kedaluwarsa dikeluarkan dari persediaan dan dicatat sebagai pergerakan `EXPIRED`.
 
-```bash
-bash bin/pos.sh
-```
+</details>
 
-### Deploy Apache CGI
+<details>
+<summary><strong>HPP dan nilai persediaan</strong></summary>
+
+- **Nilai batch saat diterima** = jumlah diterima × modal per unit.
+- **Nilai stok berjalan** = jumlah (sisa unit batch × modal per unit batch).
+- **HPP rata-rata tertimbang** = nilai stok berjalan ÷ total sisa unit.
+- HPP penjualan diambil dari batch yang benar-benar dialokasikan ke transaksi.
+- Perubahan modal penerimaan baru tidak mengubah snapshot biaya transaksi yang sudah selesai.
+
+</details>
+
+<details>
+<summary><strong>Harga, promo, PPN, dan pembayaran</strong></summary>
+
+- Harga asli produk tidak ditimpa ketika promo dibuat.
+- Harga akhir = harga asli − diskon promo per unit.
+- Subtotal = harga akhir × jumlah.
+- PPN dihitung berdasarkan subtotal setelah promo dan ditampilkan terpisah dari omzet/laba toko.
+- Total pembayaran = subtotal setelah promo + PPN.
+- Transaksi menyimpan snapshot harga, promo, PPN, dan biaya batch pada saat checkout.
+
+</details>
+
+<details>
+<summary><strong>Laba dan beban persediaan</strong></summary>
+
+- Laba kotor = penjualan bersih setelah promo − HPP unit yang terjual.
+- Beban stok non-penjualan mencakup OUT, expired, dan koreksi turun sesuai biaya batch yang tercatat.
+- Laba bersih operasional tercatat = laba kotor − beban stok non-penjualan − beban operasional.
+- Pembelian stok saat IN menambah nilai persediaan; tidak otomatis menjadi beban laba-rugi pada saat penerimaan.
+- Modal unit yang belum terjual tetap menjadi nilai persediaan, bukan HPP penjualan.
+
+</details>
+
+## 🧪 Pengujian
 
 Jalankan dari root proyek:
 
 ```bash
-sudo mkdir -p /var/www/mini-pos
-sudo rsync -a --exclude='.git/' --exclude='config/database.conf' --exclude='storage/sessions/*' ./ /var/www/mini-pos/
-sudo cp /var/www/mini-pos/config/database.conf.example /var/www/mini-pos/config/database.conf
-sudo nano /var/www/mini-pos/config/database.conf
-```
-
-Sesuaikan permission (pastikan user CLI dan grup `www-data` dapat membaca konfigurasi; session hanya untuk Apache):
-
-```bash
-sudo chown -R "$USER":www-data /var/www/mini-pos
-sudo find /var/www/mini-pos -type d -exec chmod 750 {} \;
-sudo find /var/www/mini-pos -type f -exec chmod 640 {} \;
-sudo chmod 750 /var/www/mini-pos/cgi-bin/api.cgi /var/www/mini-pos/bin/pos.sh /var/www/mini-pos/bin/setup.sh /var/www/mini-pos/bin/expire-stock.sh
-sudo chmod 640 /var/www/mini-pos/config/database.conf
-sudo install -d -o www-data -g www-data -m 700 /var/www/mini-pos/storage/sessions
-sudo a2enmod cgid
-sudo cp /var/www/mini-pos/deploy/apache/mini-pos.conf.example /etc/apache2/sites-available/mini-pos.conf
-sudo a2ensite mini-pos.conf
-sudo apachectl configtest
-sudo systemctl reload apache2
-```
-
-Tambahkan host lokal:
-
-```bash
-echo '127.0.0.1 mini-pos.local' | sudo tee -a /etc/hosts
-```
-
-Buka `http://mini-pos.local/login.html`. Jika terjadi error CGI, periksa:
-
-```bash
-sudo tail -f /var/log/apache2/mini-pos-error.log
-```
-
-Buat Admin pertama dari `/var/www/mini-pos` hanya jika belum ada:
-
-```bash
-cd /var/www/mini-pos
-bash bin/setup.sh
-```
-
-### Jadwalkan pembersihan expired di Ubuntu (opsional)
-
-Aplikasi juga memproses expired saat CLI dijalankan dan ketika API menerima request terautentikasi. Untuk sweep harian walaupun tidak ada aktivitas aplikasi, tambahkan cron milik user yang bisa membaca `config/database.conf`:
-
-```bash
-crontab -e
-```
-
-Contoh setiap hari pukul 00:10 waktu server:
-
-```cron
-10 0 * * * cd /var/www/mini-pos && /bin/bash bin/expire-stock.sh >> storage/expiry-cron.log 2>&1
-```
-
-Pastikan zona waktu MySQL dan sistem server sesuai zona waktu operasional toko.
-
-## 12. Uji otomatis dan batas verifikasi
-
-```bash
 bash tests/smoke.sh
-find bin cli lib cgi-bin tests -type f \( -name '*.sh' -o -name '*.cgi' \) -print0 | xargs -0 -n1 bash -n
-find web -type f -name '*.js' -print0 | xargs -0 -n1 node --check
 ```
 
-Smoke test memakai database mock untuk menguji aturan bisnis, API/router, validasi, Bash/JS, dan permission. Itu bukan pengganti pengujian end-to-end MySQL/MariaDB dan Apache pada komputer pengguna. Sebelum dipakai untuk transaksi sungguhan, uji stock-in, FEFO, expiry, adjustment, PPN, promo, transaksi berhasil/rollback, history, dan report pada database pengujian.
+Pemeriksaan sintaks Bash:
 
-## 13. Struktur penting
+```bash
+find bin cli lib cgi-bin tests -type f \
+  \( -name '*.sh' -o -name '*.cgi' \) -print0 \
+  | xargs -0 -n1 bash -n
+```
 
-- `bin/pos.sh` — entry point CLI.
-- `bin/setup.sh` — membuat Admin pertama.
-- `bin/expire-stock.sh` — sweep expired yang dapat dijadwalkan.
-- `cli/` — menu terminal/interaksi.
-- `lib/modules/` — business logic bersama untuk CLI dan Web.
-- `lib/core/db.sh` — adapter database tunggal.
-- `lib/api/` — routing dan API CGI.
-- `cgi-bin/api.cgi` — entry point Apache CGI.
-- `web/` — HTML/CSS/JavaScript.
-- `database/schema.sql` — schema lengkap fresh install.
-- `database/migrations/20261217_add_batches_tax_promotions.sql` — upgrade v1 ke v2, sekali saja.
-- `database/migrations/20261217_add_suppliers.sql` — migrasi Supplier v5.0; untuk upgrade database v5 ke v6 gunakan helper `bin/upgrade-db-v6.sh`.
-- `lib/modules/suppliers.sh` — business logic master Supplier bersama untuk CLI dan GUI.
-- `tests/` — unit/mock tests dan smoke test.
-- `docs/PANDUAN_BASH_DAN_HTML.md` — relasi latihan Bash dan implementasi HTML/CGI MINI POS.
+Pemeriksaan sintaks JavaScript (memerlukan Node.js):
 
-Nama file dan fungsi teknis menggunakan `snake_case` serta bahasa Inggris untuk menjaga kontrak antaranggota; label UI untuk pengguna menggunakan Bahasa Indonesia.
+```bash
+find web -type f -name '*.js' -print0 \
+  | xargs -0 -n1 node --check
+```
 
-## Catatan smoke test di Windows Git Bash
+Smoke test mencakup pengujian otomatis dan mock. Hasilnya bukan pengganti uji integrasi langsung dengan MariaDB dan Apache. Sebelum digunakan untuk operasional sungguhan, uji penerimaan stok, FEFO, expired, adjustment, promo, PPN, checkout, rollback, riwayat, dan laporan pada database pengujian.
 
-Permission session `700/600` tetap dipaksa dan diverifikasi di Linux. Git Bash berjalan di atas NTFS ACL sehingga smoke test Windows memvalidasi operasi session tetapi melewati pembandingan bit POSIX yang tidak otoritatif. Lihat `docs/WINDOWS_GIT_BASH_TESTING.md`.
+## 🛠️ Pemecahan masalah
 
+<details>
+<summary><strong>GUI tidak bisa dibuka</strong></summary>
 
-## Rilis v4.3
+```bash
+sudo systemctl status apache2
+sudo apachectl configtest
+sudo tail -n 50 /var/log/apache2/error.log
+```
 
-Pembaruan 4.3 menormalkan shell navigasi di semua halaman, membuat pusat petunjuk tersedia termasuk halaman login, menstabilkan tema gelap/terang untuk kartu stok dan pengaturan transaksi yang memakai CSS lama, meningkatkan keterbacaan dan konsistensi font, menghilangkan rumus inti dari halaman laporan (rumus tetap ada di Petunjuk), serta menyempurnakan struk thermal dan PDF yang diunduh. Business logic Bash, API, CLI, dan schema database v3.0 tetap dipertahankan; v4.3 menambahkan health endpoint minimal untuk indikator koneksi.
+Pastikan VirtualHost aktif, `mod_cgid` sudah diaktifkan, dan alamat `mini-pos.local` ada di `/etc/hosts`.
 
-## MINI POS v5.0 — Supplier Management
+</details>
 
-Version 5.0 adds supplier master data to CLI and Web GUI. Supplier management includes create, search/list, detail with batch receipt history, edit, deactivate, and reactivate. Deactivation is a soft-delete to keep historical batch references intact. Every new stock-in (IN) must select an active supplier; existing batches remain supplier-unassigned unless they are newly received.
+<details>
+<summary><strong>Halaman terbuka, tetapi API atau login gagal</strong></summary>
 
-For an existing v4.x database on Ubuntu, run `bash bin/upgrade-db-v5.sh --check` then `bash bin/upgrade-db-v5.sh --apply`. The helper creates a backup before applying missing schema components. See `docs/UBUNTU_INSTALL_V5.0.md` and `docs/RELEASE_V5.0.md`.
+```bash
+sudo tail -n 80 /var/log/apache2/mini-pos-error.log
+```
+
+Periksa `config/database.conf` di direktori deployment, izin baca untuk Apache, izin folder sesi, dan koneksi MariaDB.
+
+</details>
+
+<details>
+<summary><strong>Perubahan GUI belum terlihat</strong></summary>
+
+Pastikan source sudah di-deploy ke `/var/www/mini-pos`, restart Apache bila perlu, lalu tekan `Ctrl + Shift + R` di browser.
+
+</details>
+
+<details>
+<summary><strong>Koneksi database ditolak</strong></summary>
+
+```bash
+mysql --defaults-extra-file="$PWD/config/database.conf" \
+  -e "SELECT DATABASE(), CURRENT_USER(), VERSION();"
+```
+
+Periksa host, port, username, password, nama database, dan hak akses akun. Perhatikan bahwa akun `user`@`localhost` berbeda dengan `user`@`127.0.0.1` pada MariaDB/MySQL.
+
+</details>
+
+<details>
+<summary><strong>Perintah file Bash menampilkan command not found</strong></summary>
+
+Jalankan program utama dengan `bash bin/pos.sh` atau `./bin/pos.sh` jika executable. File di `lib/modules/` merupakan modul fungsi backend, bukan program mandiri; modul tersebut dimuat oleh bootstrap aplikasi.
+
+</details>
+
+## 📚 Dokumentasi tambahan
+
+- `docs/CODE_FORMATS_V6.md` — format kode otomatis barang, supplier, invoice, dan batch.
+- `docs/UBUNTU_UPGRADE_V6.md` — panduan upgrade database terkait format kode v6.
+- `docs/FINANCIAL_REPORT_V3_0.md` — konsep dan rumus laporan keuangan.
+- `docs/DATABASE_PRIVILEGES_FIX.md` — pemeriksaan hak akses akun database.
+- `docs/WINDOWS_GIT_BASH_TESTING.md` — catatan pengujian pada Windows Git Bash.
+- `docs/CLI_CHECKOUT_PAYMENT_V6_2.md` — alur pembayaran CLI.
+- `docs/CLI_CHECKOUT_QUANTITY_STOCK_V6_4.md` — validasi jumlah terhadap stok pada CLI.
+
+---
+
+<div align="center">
+
+**MINI MART v6.7.1**  
+*Point of Sale Administration System*
+
+Dibangun dengan Bash · MySQL/MariaDB · Apache CGI
+
+</div>
